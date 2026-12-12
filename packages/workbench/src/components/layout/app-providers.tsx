@@ -28,6 +28,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         const root = document.documentElement;
         root.classList.toggle("dark", theme === "dark");
         root.style.colorScheme = theme;
+        document.querySelector('link[rel="icon"]')?.setAttribute("href", `${import.meta.env.BASE_URL}infinite-logo-${theme}.png`);
         if (!appearance || appearance.useDefaultColors) return;
         const variables = appearanceVariables(appearance);
         root.dataset.workbenchPalette = appearance.id;
