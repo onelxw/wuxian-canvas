@@ -62,8 +62,7 @@ import { bindHostActions, hostActions } from "@workbench/lib/canvas/host-actions
 import { registerCanvasClipboard } from "@workbench/lib/canvas/clipboard";
 import { registerCanvasClear } from "@workbench/lib/canvas/canvas-clear";
 import { registerCanvasViewCommands } from "@workbench/lib/canvas/canvas-view-commands";
-import { getGroupResourceNodes, getNodeMediaResource, isCanvasReferenceNode } from "@workbench/lib/canvas/canvas-resource-references";
-import { canvasNeighbors } from "@workbench/lib/canvas/graph-index";
+import { getNodeMediaResource } from "@workbench/lib/canvas/canvas-resource-references";
 import { canGroupSelectedNodes, canUngroupSelectedNodes, findContainingGroupId, findGroupDropTarget, snapNodesIntoGroup } from "@infinite-canvas/shared/canvas/ops/groups";
 import { getConnectionTargetAnchor, normalizeConnection } from "@workbench/lib/canvas/canvas-node-geometry";
 import {
@@ -210,8 +209,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
     const [isNodeDragging, setIsNodeDragging] = useState(false);
     const [isNodeResizing, setIsNodeResizing] = useState(false);
     const [dropTargetGroupId, setDropTargetGroupId] = useState<string | null>(null);
-    const [referencePickerNodeId, setReferencePickerNodeId] = useState<string | null>(null);
-    const { stopConfirmation, setRunningNodeId, isGenerating, generationRequestsRef } = useNodeGeneration(session, { setDialogNodeId, capturePanel, setReferencePickerNodeId, setExpandedBatchNodeIds });
+    const { stopConfirmation, setRunningNodeId, isGenerating, generationRequestsRef } = useNodeGeneration(session, { setDialogNodeId, capturePanel, setExpandedBatchNodeIds });
     const imageEditors = useImageNodeEdits(session, setDialogNodeId);
     useImageNodeActions(session);
     useLayoutEffect(() => registerCanvasMediaImport(session, generationRequestsRef.current), [session, generationRequestsRef]);
@@ -227,7 +225,7 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
     useLayoutEffect(() => session.on("document.committed", () => {
         const currentSnapshot = session.getSnapshot();
         const ids = new Set(currentSnapshot.nodes.map((node) => node.id));
-        for (const setTarget of [setHoveredNodeId, setToolbarNodeId, setDialogNodeId, setReferencePickerNodeId, setRunningNodeId]) {
+        for (const setTarget of [setHoveredNodeId, setToolbarNodeId, setDialogNodeId, setRunningNodeId]) {
             setTarget((current) => current && !ids.has(current) ? null : current);
         }
         setExpandedBatchNodeIds((current) => [...current].some((id) => !ids.has(id)) ? new Set([...current].filter((id) => ids.has(id))) : current);
@@ -516,17 +514,6 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
         return { nodeIds, connectionIds };
     }, [activeNodeId, connections, nodeById, nodes]);
 
-    const referenceConnectedNodeIds = useMemo(() => {
-        if (!referencePickerNodeId) return null;
-        const connected = new Set([referencePickerNodeId]);
-        for (const node of canvasNeighbors({ nodes, connections }, referencePickerNodeId, "upstream", "connection")) {
-            connected.add(node.id);
-            if (node.type === CanvasNodeType.Group) {
-                for (const child of getGroupResourceNodes(node.id, nodes)) connected.add(child.id);
-            }
-        }
-        return connected;
-    }, [nodes, connections, referencePickerNodeId]);
     useAgentBridge({
         session,
         title: currentProject?.title ?? project.title,
@@ -546,31 +533,6 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
             else setImageSettingsOwner((current) => current === owner ? null : current);
         }, []),
     });
-    const exitNodeReferenceSelection = useCallback(() => {
-        if (!referencePickerNodeId) return;
-        setSelectedNodeIds(new Set([referencePickerNodeId]));
-        setDialogNodeId(referencePickerNodeId);
-        setReferencePickerNodeId(null);
-    }, [referencePickerNodeId]);
-
-    const selectNodeReference = useCallback((fromNodeId: string) => {
-        if (!referencePickerNodeId || referenceConnectedNodeIds?.has(fromNodeId)) return;
-        const source = nodesRef.current.find((node) => node.id === fromNodeId);
-        if (!source || !isCanvasReferenceNode(source, nodesRef.current)) return;
-        void commitCanvas([{ type: "connect_nodes", connection: { id: nanoid(), fromNodeId, toNodeId: referencePickerNodeId } }]);
-    }, [commitCanvas, nodesRef, referenceConnectedNodeIds, referencePickerNodeId]);
-
-    useEffect(() => {
-        if (!referencePickerNodeId) return;
-        const exit = (event: KeyboardEvent) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            exitNodeReferenceSelection();
-        };
-        window.addEventListener("keydown", exit, true);
-        return () => window.removeEventListener("keydown", exit, true);
-    }, [exitNodeReferenceSelection, referencePickerNodeId]);
 
     const deselectCanvas = useCallback(() => {
         cancelPendingConnectionCreate();
@@ -1104,12 +1066,9 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                         setViewport(next);
                         setContextMenu(null);
                     }}
-                    onCanvasMouseDown={(event) => {
-                        if (!referencePickerNodeId) handleCanvasMouseDown(event);
-                    }}
-                    onCanvasDeselect={referencePickerNodeId ? undefined : deselectCanvas}
+                    onCanvasMouseDown={handleCanvasMouseDown}
+                    onCanvasDeselect={deselectCanvas}
                     onCanvasDoubleClick={(event) => {
-                        if (referencePickerNodeId) return;
                         setContextMenu(null);
                         setNodeCreatePosition(screenToCanvas(event.clientX, event.clientY));
                     }}
@@ -1149,7 +1108,6 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             isFocusRelated={activeNodeId === node.id}
                             isConnectionTarget={connectionTargetNodeId === node.id}
                             isConnecting={Boolean(connectingParams)}
-                            referenceSelectionState={!referenceConnectedNodeIds ? undefined : node.id === referencePickerNodeId ? "target" : referenceConnectedNodeIds.has(node.id) || !isCanvasReferenceNode(node, nodes) ? "disabled" : "available"}
                             showPanel={!fullscreenNode && !isNodeResizing && dialogNodeId === node.id && !selectionBox && !getNodeDefinition(node.type)?.hidePanel}
                             isGroupDropTarget={dropTargetGroupId === node.id}
                             pluginHost={pluginHost}
@@ -1164,7 +1122,6 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                             onResize={handleNodeResize}
                             onResizeEnd={handleNodeResizeEnd}
                             onTitleChange={handleNodeTitleChange}
-                            onSelectReference={referenceConnectedNodeIds ? selectNodeReference : undefined}
                             onContextMenu={handleNodeContextMenu}
                         />
                     ))}
@@ -1192,12 +1149,10 @@ function InfiniteCanvasPage({ project, session }: { project: CanvasProject; sess
                     ) : null}
                 </InfiniteCanvas>
 
-                {referencePickerNodeId ? <button type="button" className="absolute left-1/2 top-4 z-[90] -translate-x-1/2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur" style={{ background: theme.toolbar.panel, borderColor: theme.toolbar.border }} onClick={exitNodeReferenceSelection}>从画布选择参考 · ESC 返回输入框</button> : null}
-
                 <CanvasHoverPreview node={hoverNodeId ? nodeById.get(hoverNodeId) ?? null : null} size={size} />
 
                 <CanvasNodeHoverToolbar
-                    node={isNodeDragging || isNodeResizing || nodeImageSettingsOpen || Boolean(referencePickerNodeId) || expandedBatchNodeIds.has(toolbarNode?.id || "") ? null : toolbarNode}
+                    node={isNodeDragging || isNodeResizing || nodeImageSettingsOpen || expandedBatchNodeIds.has(toolbarNode?.id || "") ? null : toolbarNode}
                     viewport={viewport}
                     extraTools={toolbarNode ? buildNodeToolbarItems(toolbarNode) : undefined}
                     onKeep={keepNodeToolbar}

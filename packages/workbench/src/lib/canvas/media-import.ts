@@ -1,7 +1,8 @@
 import { commitHostTransaction } from "@workbench/lib/canvas/host-transaction";
 import { nanoid } from "nanoid";
-import type { CanvasSnapshot, CommandContext, PluginCommand } from "@infinite-canvas/plugin-sdk";
+import type { CanvasAssetInput, CanvasNodeContext, CanvasSnapshot, CommandContext, PluginCommand } from "@infinite-canvas/plugin-sdk";
 import { canvasImportMedia, commands, nodeOpenPanel } from "@infinite-canvas/plugin-sdk/builtin";
+import type { CanvasDocumentOp } from "@infinite-canvas/shared/canvas/ops/apply";
 import { CanvasNodeType, type CanvasGraph, type CanvasNodeData, type Position } from "@infinite-canvas/shared/canvas/schema/canvas";
 import { NODE_DEFAULT_SIZE } from "@infinite-canvas/shared/canvas/schema/node-specs";
 import { PluginError } from "@infinite-canvas/shared/plugins";
@@ -14,8 +15,39 @@ import { audioMetadata, imageMetadata, videoMetadata } from "./canvas-node-facto
 import { fitNodeSize } from "./canvas-node-size";
 import type { CanvasSession } from "./canvas-session";
 import { prepareImage } from "./canvas-session-media";
+import { registerCanvasNodeAsset } from "./register-canvas-asset";
 
 type MediaImportInput = { files: File[] } & ({ position: Position; nodeId?: string; sourceNodeId?: never } | { sourceNodeId: string; nodeId?: never; position?: never });
+
+export async function addImageReferences(ctx: CanvasNodeContext, input: File[] | Extract<CanvasAssetInput, { kind: "image" }>, signal: AbortSignal) {
+    const images = Array.isArray(input)
+        ? await Promise.all(input.map(async (file) => ({ title: file.name, ...await prepareImage(file, signal) })))
+        : [input];
+    signal.throwIfAborted();
+    const target = ctx.getNode(ctx.node.id);
+    if (!target || target.type !== ctx.node.type) throw new PluginError("PLUGIN_NOT_FOUND");
+
+    // 在目标左侧按选择顺序排放，避开已有节点。图片与连线一起撤销。
+    const existing = [...ctx.getNodes()].sort((a, b) => a.position.y - b.position.y);
+    const ops: CanvasDocumentOp[] = [];
+    let y = target.position.y;
+    const added = images.map((image) => {
+        const size = fitNodeSize(image.width, image.height, 420, 420);
+        const x = target.position.x - size.width - 96;
+        for (const item of existing) {
+            if (item.position.x >= x + size.width || item.position.x + item.width <= x) continue;
+            if (item.position.y < y + size.height && item.position.y + item.height > y) y = item.position.y + item.height + 32;
+        }
+        const node: CanvasNodeData = {
+            id: nanoid(), type: CanvasNodeType.Image, title: image.title, position: { x, y }, ...size, metadata: imageMetadata(image),
+        };
+        y += size.height + 32;
+        ops.push({ type: "add_node", node }, { type: "connect_nodes", connection: { id: nanoid(), fromNodeId: node.id, toNodeId: target.id } });
+        return node;
+    });
+    await ctx.transact(ops, { signal });
+    if (Array.isArray(input)) await Promise.all(added.map((node) => registerCanvasNodeAsset(node, "上传")));
+}
 
 export function registerCanvasMediaImport(session: CanvasSession, requests: Map<string, CanvasGenerationRequest>) {
     const target = (nodeId: string | undefined, context: CommandContext) => {

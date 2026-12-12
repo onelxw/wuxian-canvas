@@ -1,5 +1,5 @@
-import { FileText, Image as ImageIcon, Music2, Plus, Puzzle, Video, X } from "lucide-react";
-import { HoverCard } from "radix-ui";
+import { FileText, Image as ImageIcon, Images, Music2, Plus, Puzzle, Upload, Video, X } from "lucide-react";
+import { DropdownMenu, HoverCard } from "radix-ui";
 import { toast } from "sonner";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -8,28 +8,68 @@ import { canvasThemes } from "@workbench/lib/canvas-theme";
 import { MediaPlayer } from "@workbench/components/media-player";
 import { readNodeResource, useNodeRegistryVersion } from "@workbench/lib/canvas/node-registry";
 import { getGroupResourceNodes } from "@workbench/lib/canvas/canvas-resource-references";
+import { addImageReferences } from "@workbench/lib/canvas/media-import";
 import { getImagePreviewRevision, loadImagePreview, previewUrlFor, subscribeImagePreviews } from "@workbench/services/image-storage";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { CanvasNodeType } from "@infinite-canvas/shared/canvas/schema/canvas";
-import type { ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
+import type { CanvasNodeContext, ReadonlyCanvasNode } from "@infinite-canvas/plugin-sdk";
 import { nodePreviewImage } from "@infinite-canvas/plugin-sdk/builtin";
 import { PluginError, getPluginErrorMessage } from "@infinite-canvas/shared/plugins";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import type { ScopeBinding } from "@infinite-canvas/plugin-sdk/runtime";
+import { AssetPickerModal } from "./asset-picker-modal";
 
-export function CanvasNodeReferenceBar({ nodeId, scope, nodes, connectedNodes, onDisconnect, onStartSelection }: { nodeId: string; scope: ScopeBinding; nodes: readonly ReadonlyCanvasNode[]; connectedNodes: readonly ReadonlyCanvasNode[]; onDisconnect?: (fromNodeId: string, toNodeId: string) => void; onStartSelection?: (nodeId: string) => void }) {
+export function CanvasNodeReferenceBar({ ctx, onDisconnect }: { ctx: CanvasNodeContext; onDisconnect: (fromNodeId: string, toNodeId: string) => void }) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
+    const { scope } = ctx;
+    const trigger = useRef<HTMLButtonElement>(null);
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     useNodeRegistryVersion((state) => state.version);
-    const references = connectedNodes.flatMap((sourceNode) => (sourceNode.type === CanvasNodeType.Group ? getGroupResourceNodes(sourceNode.id, nodes, "render", scope) : [sourceNode]).map((node) => ({ node, sourceNodeId: sourceNode.id })));
+    const references = ctx.getUpstream().flatMap((sourceNode) => (sourceNode.type === CanvasNodeType.Group ? getGroupResourceNodes(sourceNode.id, ctx.getNodes(), "render", scope) : [sourceNode]).map((node) => ({ node, sourceNodeId: sourceNode.id })));
+    const itemClass = "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-sm outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
     return (
         <div className="mb-2">
             <div className="mb-1.5 text-[11px] font-medium" style={{ color: theme.node.muted }}>参考内容</div>
             <div className="thin-scrollbar flex min-h-12 gap-2 overflow-x-auto pb-1">
-                {references.map(({ node, sourceNodeId }) => <ReferenceItem key={`${sourceNodeId}:${node.id}`} node={node} scope={scope} onRemove={() => onDisconnect?.(sourceNodeId, nodeId)} />)}
-                <button type="button" className="grid size-12 shrink-0 place-items-center rounded-xl border bg-transparent transition hover:opacity-70" style={{ borderColor: theme.toolbar.border, color: theme.node.muted }} title="从画布选择参考节点" onClick={() => onStartSelection?.(nodeId)}>
-                    <Plus className="size-4" />
-                </button>
+                {references.map(({ node, sourceNodeId }) => <ReferenceItem key={`${sourceNodeId}:${node.id}`} node={node} scope={scope} onRemove={() => onDisconnect(sourceNodeId, ctx.node.id)} />)}
+                <DropdownMenu.Root modal={false}>
+                    <DropdownMenu.Trigger asChild>
+                        <button ref={trigger} type="button" aria-label="添加参考" title="添加参考" className="grid size-12 shrink-0 place-items-center rounded-xl border bg-transparent transition hover:opacity-70" style={{ borderColor: theme.toolbar.border, color: theme.node.muted }}>
+                            <Plus className="size-4" />
+                        </button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal container={trigger.current?.closest<HTMLElement>('[role="dialog"]')}>
+                        <DropdownMenu.Content side="bottom" align="start" sideOffset={6} collisionPadding={8} data-canvas-shortcuts-ignore data-canvas-no-zoom
+                            className="z-[1200] min-w-40 rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg" style={{ borderColor: theme.toolbar.border }}
+                            onEscapeKeyDown={(event) => event.stopPropagation()}>
+                            <DropdownMenu.Item className={itemClass} onSelect={() => fileInput.current?.click()}>
+                                <Upload className="size-4" />上传
+                            </DropdownMenu.Item>
+                            <DropdownMenu.Item className={itemClass} onSelect={() => { trigger.current?.focus({ preventScroll: true }); setPickerOpen(true); }}>
+                                <Images className="size-4" />从资产库选择
+                            </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                </DropdownMenu.Root>
             </div>
+            <input ref={fileInput} type="file" hidden multiple accept="image/*" onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                event.currentTarget.value = "";
+                if (!files.length) return;
+                if (files.some((file) => !file.type.startsWith("image/"))) {
+                    toast.error("请选择图片文件", workbenchMessageOptions.error);
+                    return;
+                }
+                void addImageReferences(ctx, files, scope.signal).catch((error) => {
+                    if (!scope.signal.aborted) toast.error(error instanceof PluginError ? getPluginErrorMessage(error) : "添加参考图失败，请检查图片文件", workbenchMessageOptions.error);
+                });
+            }} />
+            <AssetPickerModal open={pickerOpen} imagesOnly parentSignal={scope.signal} onClose={() => setPickerOpen(false)}
+                onInsert={async (asset, signal) => {
+                    if (asset.kind !== "image") return false;
+                    await addImageReferences(ctx, asset, signal);
+                }} />
         </div>
     );
 }

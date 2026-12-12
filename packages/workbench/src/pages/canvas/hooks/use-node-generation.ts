@@ -65,11 +65,10 @@ function applyGeneratedVideo(item: CanvasNodeData, video: UploadedFile, extra: C
 type NodeGenerationOptions = {
     setDialogNodeId: Dispatch<SetStateAction<string | null>>;
     capturePanel: (nodeId: string) => OpenNodePanel | null;
-    setReferencePickerNodeId: Dispatch<SetStateAction<string | null>>;
     setExpandedBatchNodeIds: Dispatch<SetStateAction<Set<string>>>;
 };
 
-export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, capturePanel, setReferencePickerNodeId, setExpandedBatchNodeIds }: NodeGenerationOptions) {
+export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, capturePanel, setExpandedBatchNodeIds }: NodeGenerationOptions) {
     const [stopConfirmations, setStopConfirmations] = useState<(NodeStopConfirmation & { id: string; pending: boolean })[]>([]);
     const presentStop = useCallback((choice: NodeStopConfirmation) => {
         const id = nanoid();
@@ -919,16 +918,10 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
             ...createImageEditCommands({ session, getConfig: () => handlers.current.effectiveConfig, startGenerationRequest, finishGenerationRequest, task, applyImageResult, setRunningNodeId }),
             nodeCreateImageFromText: ({ nodeId }, context) => handlers.current.generateImageFromTextNode(getNode(nodeId, context), context),
             nodeSaveAsset: ({ nodeId }, context) => handlers.current.saveNodeAsset(getNode(nodeId, context), context),
-            nodeSelectReferences: ({ nodeId }, context) => {
-                getNode(nodeId, context);
-                context.canvas!.setSelection({ nodeIds: [nodeId], connectionId: null });
-                setReferencePickerNodeId(nodeId);
-                setDialogNodeId(null);
-            },
             nodeTogglePanel: ({ nodeId }, context) => { getNode(nodeId, context); setDialogNodeId((current) => current === nodeId ? null : nodeId); },
         }));
         return () => { for (const dispose of disposers) dispose(); };
-    }, [session, setDialogNodeId, setReferencePickerNodeId, presentStop]);
+    }, [session, setDialogNodeId, presentStop]);
 
     const isGenerating = useCallback((nodeId: string) => runningNodeId === nodeId || Boolean(generationRequestsRef.current.get(nodeId) && !generationRequestsRef.current.get(nodeId)!.controller.signal.aborted), [runningNodeId]);
     return { stopConfirmation: stopConfirmations[0], runningNodeId, setRunningNodeId, isGenerating, startGenerationRequest, finishGenerationRequest, generationRequestsRef, setGenerationNodes, applyImageResult, task };

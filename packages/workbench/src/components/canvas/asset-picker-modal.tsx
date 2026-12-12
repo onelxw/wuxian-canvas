@@ -18,6 +18,7 @@ import { allAssetsFolderId, assetFolderId, assetFolderTreeCounts, defaultAssetFo
 
 type Props = {
     open: boolean;
+    imagesOnly?: boolean;
     parentSignal?: AbortSignal;
     onInsert: (payload: CanvasAssetInput, signal: AbortSignal) => Promise<void | boolean>;
     onClose: () => void;
@@ -25,7 +26,7 @@ type Props = {
 
 type PickAsset = (asset: Asset) => Promise<void>;
 
-export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Props) {
+export function AssetPickerModal({ open, imagesOnly = false, parentSignal, onInsert, onClose }: Props) {
     const current = useRef<AbortController | null>(null);
     const pending = useRef<AbortController | null>(null);
     const [view, setView] = useState<{ parentSignal?: AbortSignal; controller: AbortController } | null>(null);
@@ -62,8 +63,8 @@ export function AssetPickerModal({ open, parentSignal, onInsert, onClose }: Prop
         }
     };
     return (
-        <CanvasDialog title="选择资产" open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
-            <div className="min-h-[min(480px,60dvh)]"><MyAssetsTab onInsert={insert} /></div>
+        <CanvasDialog title={imagesOnly ? "选择参考图" : "选择资产"} open={open} width={860} top onClose={() => { current.current?.abort(); onClose(); }}>
+            <div className="min-h-[min(480px,60dvh)]"><MyAssetsTab imagesOnly={imagesOnly} onInsert={insert} /></div>
         </CanvasDialog>
     );
 }
@@ -98,7 +99,7 @@ function PickerCard({ asset, onPick }: { asset: Asset; onPick: PickAsset }) {
     );
 }
 
-function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
+function MyAssetsTab({ imagesOnly, onInsert }: { imagesOnly: boolean; onInsert: PickAsset }) {
     useSyncExternalStore(subscribeImagePreviews, getImagePreviewRevision);
     const assets = useAssetStore((state) => state.assets);
     const folders = useAssetStore((state) => state.folders);
@@ -108,7 +109,7 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
     const [folder, setFolder] = useState<string>(allAssetsFolderId);
     const [page, setPage] = useState(1);
 
-    const valid = useMemo(() => assets.filter((asset) => asset.kind === "text" || asset.kind === "image" || asset.kind === "video" || asset.kind === "audio"), [assets]);
+    const valid = useMemo(() => assets.filter((asset) => imagesOnly ? asset.kind === "image" : kindOptions.includes(asset.kind)), [assets, imagesOnly]);
     const counts = useMemo(() => assetFolderTreeCounts(valid, folders), [valid, folders]);
     const breadcrumb = useMemo(() => folder === allAssetsFolderId ? [] : folderPath(folders, folder), [folder, folders]);
     const visibleFolders = useMemo(() => {
@@ -122,12 +123,12 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
 
     const filtered = useMemo(() => {
         const query = keyword.trim().toLowerCase();
-        const rootOnly = folder === allAssetsFolderId && !query && kindFilter === "all";
+        const rootOnly = !imagesOnly && folder === allAssetsFolderId && !query && kindFilter === "all";
         const source = folder === allAssetsFolderId ? valid : valid.filter((asset) => assetFolderId(asset, folders) === folder);
         return (rootOnly ? [] : source)
             .filter((asset) => kindFilter === "all" || asset.kind === kindFilter)
             .filter((asset) => !query || asset.title.toLowerCase().includes(query));
-    }, [valid, folders, folder, keyword, kindFilter]);
+    }, [valid, folders, folder, keyword, kindFilter, imagesOnly]);
 
     const visible = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
 
@@ -150,14 +151,14 @@ function MyAssetsTab({ onInsert }: { onInsert: PickAsset }) {
                     <Input aria-label="搜索资产" className="h-7 pl-7 pr-7 text-sm" placeholder="搜索资产" value={keyword} onChange={(event) => { setPage(1); setKeyword(event.target.value); }} />
                     {keyword && <button type="button" aria-label="清除搜索" className="absolute right-1.5 p-0.5 text-muted-foreground" onClick={(event) => { setPage(1); setKeyword(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3.5" /></button>}
                 </label>
-                <div className="flex gap-1.5">
+                {!imagesOnly && <div className="flex gap-1.5">
                     {kindOptions.map((option) => (
                         <button type="button" key={option} aria-pressed={kindFilter === option} className={cn("prompt-filter-tag", kindFilter === option && "is-active")}
                             onClick={() => { setPage(1); setKindFilter(option); }}>
                             {option === "all" ? "全部" : assetKindLabels[option]}
                         </button>
                     ))}
-                </div>
+                </div>}
             </div>
 
             {folder !== allAssetsFolderId ? <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
