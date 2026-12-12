@@ -8,8 +8,8 @@
         <title>无限画布</title>
         <script>
             try {
-                var s = JSON.parse(localStorage.getItem("infinite-canvas:theme_store") || "{}");
-                var t = s.state && s.state.theme === "light" ? "light" : "dark";
+                var s = JSON.parse(localStorage.getItem("infinite-canvas-v1:theme_store") || "{}");
+                var t = s.state?.baseTheme === "dark" ? "dark" : "light";
                 document.documentElement.classList.toggle("dark", t === "dark");
                 document.documentElement.style.colorScheme = t;
             } catch (e) {}
