@@ -45,7 +45,7 @@ test("手写插件目录靠扫描发现，默认停用，启停、读取与卸�
     assert.equal((await manager.list()).length, 0);
 });
 
-test("上传与软件源安装解压到插件目录，同名替换保留启用状态，文件访问仅限同源且只开放客户端文件", async (t) => {
+test("本地插件从当前下载源更新并保留启用状态，支持上传且仅向同源开放客户端文件", async (t) => {
     const directory = await mkdtemp(path.join(tmpdir(), "canvas-plugin-install-"));
     const storage = await FsStorage.open(path.join(directory, "workspace"));
     const manager = new PluginManager(storage);
@@ -55,11 +55,11 @@ test("上传与软件源安装解压到插件目录，同名替换保留启用�
         "dist/client.js": "export default {};", "dist/client.js.files.json": JSON.stringify({ files: ["dist/client.js", "dist/plugin.css"], styles: ["dist/plugin.css"] }),
         "dist/plugin.css": css, "icon.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>', "GUIDE.md": "# 插件教程", "secret.txt": "private",
     });
-    let origin = "";
+    let prefix = "";
     const registry = createServer(async (req, res) => {
         const bytes = await bundle();
-        if (req.url === "/fixture.tgz") { res.end(bytes); return; }
-        if (req.url === "/index.json") {
+        if (req.url === `${prefix}/fixture.tgz`) { res.end(bytes); return; }
+        if (req.url === `${prefix}/index.json`) {
             res.setHeader("content-type", "application/json");
             res.end(JSON.stringify({ version: 1, plugins: [{ name: "canvas-plugin-fixture", title: "夹具", versions: { [version]: { tarball: "fixture.tgz", integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`, host: ">=1.0.0", pluginApi: 3 } } }] }));
             return;
@@ -72,7 +72,7 @@ test("上传与软件源安装解压到插件目录，同名替换保留启用�
         for (const server of [registry, http]) { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
         await manager.close(); await storage.close(); await rm(directory, { recursive: true, force: true });
     });
-    origin = `http://127.0.0.1:${(registry.address() as { port: number }).port}`;
+    const origin = `http://127.0.0.1:${(registry.address() as { port: number }).port}`;
     await manager.configure({ registry: `${origin}/index.json` });
     const first = await manager.install({ name: "canvas-plugin-fixture", version: "latest", host: "1.0.0" });
     assert.deepEqual([first.package.infiniteCanvas.id, first.enabled, first.package.description], ["fixture", true, "测试"]);
@@ -92,7 +92,10 @@ test("上传与软件源安装解压到插件目录，同名替换保留启用�
     await manager.enable("fixture", false);
     version = "2.0.0";
     css = ".fixture { color: blue }";
+    prefix = "/new";
+    await manager.configure({ registry: `${origin}${prefix}/index.json` });
     const updated = await manager.install({ name: "canvas-plugin-fixture", version: "latest", host: "1.0.0" });
+    assert.equal(updated.registry, `${origin}${prefix}/index.json`);
     assert.equal(updated.enabled, false);
     assert.equal((await manager.list()).length, 1);
     assert.equal(await (await fetch(`${api}/api/plugins/fixture/files/2.0.0/${updated.clientFiles!.generation}/${randomUUID()}/dist/plugin.css`, { headers })).text(), css);

@@ -39,7 +39,7 @@ const { resolvePluginMenu } = await import("../src/lib/plugins/menus");
 const adapter = createBrowserPlugins();
 initializePlugins(adapter);
 const pkg: PluginPackage = { name: "canvas-plugin-test", version: "1.0.0", infiniteCanvas: { id: "test", name: "测试", client: "dist/client.js" } };
-Object.assign(globalThis, { pluginTestPoints: points });
+Object.assign(globalThis, { pluginTestPoints: points, __APP_VERSION__: "1.0.0" });
 
 function canvasFixture(id: string, nodes: CanvasNodeData[] = [], selected: string[] = []) {
     const project = { schemaVersion: 1 as const, id, title: "测试画布", nodes, connections: [], viewport: { x: 0, y: 0, k: 1 }, backgroundMode: "lines" as const, showImageInfo: false, chatSessions: [], activeChatId: null, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
@@ -516,7 +516,7 @@ test("跨项目操作不能写回；订阅自动清理，模型响应不能跨�
     assert.equal(other.getSnapshot().revision, 0);
 });
 
-test("浏览器从 npm 解析版本、验证包与完整性；失败保留原安装", async (t) => {
+test("浏览器切换下载源后从当前源更新插件，校验失败保留原安装", async (t) => {
     assert.equal(pluginPackageSchema.safeParse({ ...pkg, infiniteCanvas: { ...pkg.infiniteCanvas, id: "plugin-manager" } }).success, false);
     const metadata = { ...pkg, infiniteCanvas: { ...pkg.infiniteCanvas, icon: "icon.svg", readme: "GUIDE.md" } };
     const guide = "# 使用说明\n\n测试教程";
@@ -525,14 +525,19 @@ test("浏览器从 npm 解析版本、验证包与完整性；失败保留原安
     const files = { "package/package.json": JSON.stringify(metadata), "package/dist/client.js": source, "package/icon.svg": icon, "package/GUIDE.md": guide };
     const tar = gzipSync(await packTar(Object.entries(files).map(([name, body]) => ({ header: { name, size: Buffer.byteLength(body), type: "file" }, body }))));
     let integrity = `sha512-${createHash("sha512").update(tar).digest("base64")}`;
-    t.mock.method(globalThis, "fetch", async (url: string) => url.endsWith("test.tgz") ? new Response(tar) : Response.json({ version: 1, plugins: [{ name: pkg.name, title: "测试", versions: { "1.0.0": { tarball: "test.tgz", integrity, host: ">=1.0.0", pluginApi: 3 } } }] }));
-    await adapter.configure({ registry: "https://registry.example/index.json" });
+    const download = t.mock.method(globalThis, "fetch", async (url: string) => url.endsWith("test.tgz") ? new Response(tar) : Response.json({ version: 1, plugins: [{ name: pkg.name, title: "测试", versions: { "1.0.0": { tarball: "test.tgz", integrity, host: ">=1.0.0", pluginApi: 3 } } }] }));
     await adapter.install({ name: pkg.name, version: "^1", host: "1.0.0" });
     assert.equal(await adapter.source("test", "1.0.0"), source);
     await assert.rejects(adapter.source("test", "2.0.0"));
     assert.equal(await adapter.asset("test", "1.0.0", "readme"), guide);
     assert.equal(await adapter.asset("test", "1.0.0", "icon"), `data:image/svg+xml;base64,${Buffer.from(icon).toString("base64")}`);
     await assert.rejects(adapter.asset("test", "2.0.0", "readme"));
+    const registry = "https://registry.example/new/index.json";
+    await adapter.configure({ registry });
+    download.mock.resetCalls();
+    const updated = await adapter.install({ name: pkg.name, version: "latest", host: "1.0.0" });
+    assert.equal(updated.registry, registry);
+    assert.deepEqual(download.mock.calls.map(call => call.arguments[0]), [registry, "https://registry.example/new/test.tgz"]);
     integrity = "sha512-invalid";
     await assert.rejects(adapter.install({ name: pkg.name, version: "latest", host: "1.0.0" }));
     assert.equal((await adapter.list()).find((item) => item.package.name === pkg.name)?.package.version, "1.0.0");

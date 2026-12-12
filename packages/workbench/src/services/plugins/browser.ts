@@ -101,8 +101,7 @@ export function createBrowserPlugins(): PluginAdapter {
         configure: (value) => write(async () => { await collection.setItem("config", pluginRegistrySchema.parse(value)); }),
         install: async (request: PluginInstall, signal) => {
             try {
-                const previous = (await records()).find((item) => item.package.name === request.name);
-                const registry = previous?.registry || (await config()).registry;
+                const { registry } = await config();
                 const { bytes } = await fetchPluginTarball(fetchResource, registry, request, signal);
                 const { record, files, source } = await archiveRecord(bytes, registry, signal, request.name);
                 return await commit(record, files, source, signal);

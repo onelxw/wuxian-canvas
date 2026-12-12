@@ -152,9 +152,9 @@ export class PluginManager implements PluginAdapter {
     async install(request: PluginInstall, signal?: AbortSignal) {
         const spec = npa.resolve(request.name, request.version);
         if (!spec.registry || spec.name !== request.name || !["version", "range", "tag"].includes(spec.type)) throw new PluginError("PLUGIN_INVALID");
+        pluginIdFromName(request.name);
         const cancellation = signal ? AbortSignal.any([this.controller.signal, signal]) : this.controller.signal;
-        const state = await this.state();
-        const registry = state.installs[pluginIdFromName(request.name)]?.registry || state.config.registry;
+        const { registry } = await this.config();
         try {
             const { bytes } = await fetchPluginTarball(fetchResource, registry, request, cancellation);
             const files = await unpackFiles(bytes);
