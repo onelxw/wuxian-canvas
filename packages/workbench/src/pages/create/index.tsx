@@ -66,6 +66,9 @@ export default function CreatePage() {
     const feed = useRef<HTMLDivElement>(null);
     const touched = useRef(false);
     const pageSignal = useRef(new AbortController());
+    const sendTimers = useRef(new Map<string, number>());
+    const [sendingSessions, setSendingSessions] = useState<string[]>([]);
+    const agentMediaRunning = useRef(false);
     const pageAbort = () => pageSignal.current.signal;
     const { references, setReferences, acceptReferences, addReferenceFiles, pasteReferenceImages, readReference } = useReferenceImages(undefined, { registerAssets: true });
     const { preview, open: openPreview } = useGroupedImagePreview();
@@ -87,7 +90,9 @@ export default function CreatePage() {
     const entries = useMemo(() => sessionLogs(logs, activeSessionId), [logs, activeSessionId]);
     const agentRunning = agent.runningSession === activeSessionId;
     const contextWindow = findGroupModel(effectiveConfig, effectiveConfig.textModel)?.model?.agentSettings?.contextWindow;
-    const running = Boolean(generation.runningSessions[activeSessionId]) || Boolean(agent.runningSession);
+    const running = Boolean(agent.runningSession) || (type === "agent"
+        ? Boolean(generation.runningSessions[activeSessionId])
+        : sendingSessions.includes(activeSessionId));
 
     const applySessionMode = useCallback((id: string) => {
         if (agent.threads.some((thread) => thread.id === id)) setType("agent");
@@ -99,8 +104,13 @@ export default function CreatePage() {
 
     useLayoutEffect(() => {
         const controller = new AbortController();
+        const timers = sendTimers.current;
         pageSignal.current = controller;
-        return () => controller.abort();
+        return () => {
+            controller.abort();
+            timers.forEach((timer) => window.clearTimeout(timer));
+            timers.clear();
+        };
     }, []);
 
     useEffect(() => {
@@ -192,12 +202,22 @@ export default function CreatePage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sessionParam, loaded, agent.ready, activeSessionId, applySessionMode]);
 
-    const runGeneration = async (kind: CreateKind, text: string, onStarted?: () => void) => {
+    const runGeneration = (kind: CreateKind, text: string, images: ReferenceImage[], onStarted?: () => void) => {
+        const timers = sendTimers.current;
+        if (timers.has(activeSessionId)) return;
         touched.current = true;
-        const options = { prompt: text, sessionId: activeSessionId, references: kind === "audio" ? [] : references, onStarted };
-        if (kind === "image") await generation.generateImage(options);
-        else if (kind === "video") await generation.generateVideo(options);
-        else await generation.generateAudio(options);
+        // 模型校验通过并创建记录后才锁定发送，任务完成顺序不影响下一次发送。
+        const onLog = () => {
+            timers.set(activeSessionId, window.setTimeout(() => {
+                timers.delete(activeSessionId);
+                setSendingSessions([...timers.keys()]);
+            }, 2000));
+            setSendingSessions([...timers.keys()]);
+        };
+        const options = { prompt: text, sessionId: activeSessionId, references: kind === "audio" ? [] : images, onLog, onStarted };
+        if (kind === "image") return generation.generateImage(options);
+        if (kind === "video") return generation.generateVideo(options);
+        return generation.generateAudio(options);
     };
 
     const confirmAgentGeneration = async (item: Extract<CreateAgentItem, { role: "tool" }>, overrides: Partial<AiConfig>) => {
@@ -206,6 +226,7 @@ export default function CreatePage() {
         const text = typeof input === "string" ? input.trim() : "";
         if (!text) return;
         const kind = item.toolName === "generate_video" ? "video" : item.toolName === "generate_audio" ? "audio" : "image";
+        if (kind !== "image" && agentMediaRunning.current) return;
         touched.current = true;
         const patch = (updater: (current: Extract<CreateAgentItem, { role: "tool" }>) => Extract<CreateAgentItem, { role: "tool" }>) => agent.patchItem(agentThread.id, item.id, (current) => current.role === "tool" ? updater(current) : current);
         patch((current) => ({ ...current, status: "generating" }));
@@ -215,6 +236,7 @@ export default function CreatePage() {
             onLog: (log: CreateLog) => { logId = log.id; patch((current) => ({ ...current, logId: log.id })); },
         };
         try {
+            if (kind !== "image") agentMediaRunning.current = true;
             if (kind === "image") await generation.generateImage(options);
             else if (kind === "video") await generation.generateVideo(options);
             else await generation.generateAudio(options);
@@ -247,6 +269,8 @@ export default function CreatePage() {
         } catch (error) {
             console.error("[create-agent] confirm generation", error);
             patch((current) => ({ ...current, status: logId ? "done" : "failed" }));
+        } finally {
+            if (kind !== "image") agentMediaRunning.current = false;
         }
     };
 
@@ -275,7 +299,10 @@ export default function CreatePage() {
             void agent.send(activeSessionId, text, { references: sent });
             return;
         }
-        void runGeneration(type, prompt, clearComposer);
+        void runGeneration(type, prompt, references, () => {
+            setPrompt((current) => current === prompt ? "" : current);
+            setReferences((current) => current === references ? [] : current);
+        });
     };
 
     const autoRun = useRef(false);
@@ -370,14 +397,11 @@ export default function CreatePage() {
         await acceptReferences(log.references, pageAbort(), "replace");
     };
 
-    const regenerate = async (log: CreateLog) => {
+    const regenerate = (log: CreateLog) => {
         if (running) return;
-        touched.current = true;
         setType(log.kind);
         setPrompt(log.prompt);
-        if (log.kind === "image") await generation.generateImage({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
-        else if (log.kind === "video") await generation.generateVideo({ prompt: log.prompt, sessionId: activeSessionId, references: log.references });
-        else await generation.generateAudio({ prompt: log.prompt, sessionId: activeSessionId, references: [] });
+        return runGeneration(log.kind, log.prompt, log.references);
     };
 
     const createSession = () => {
