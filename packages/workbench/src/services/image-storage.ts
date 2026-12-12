@@ -89,7 +89,15 @@ export async function fetchImageBlob(url: string, options?: ImageReadOptions) {
         controller.abort();
     }, IMAGE_DOWNLOAD_TIMEOUT_MS);
     try {
-        const response = await fetch(network.url(url), { signal: controller.signal });
+        const proxy = network.imageProxyUrl?.(url);
+        const response = await fetch(proxy ?? network.url(url), {
+            signal: controller.signal,
+            ...(proxy && { credentials: "omit", redirect: "error" }),
+        });
+        // 同源入口不可用时仍让 resolveImageInput 保留可展示的原始链接，避免把首页 HTML 当作图片。
+        if (proxy && (!response.ok || !response.headers.get("content-type")?.startsWith("image/"))) {
+            throw new TypeError("无法读取远程图片");
+        }
         if (!response.ok) throw namedError(IMAGE_RESPONSE_ERROR);
         return await response.blob();
     } catch (error) {

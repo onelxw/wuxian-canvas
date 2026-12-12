@@ -8,7 +8,7 @@ COPY . .
 RUN --mount=type=cache,target=/pnpm/store pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store
 RUN pnpm --filter @infinite-canvas/web build
 
-# 运行镜像：只启动静态前端，AI 请求由浏览器前台直连用户自己的接口。
+# Nginx 托管前端并转发指定图片站的原图，模型请求仍由浏览器发起。
 FROM nginx:1.27-alpine
 
 COPY --from=web-build /app/apps/web/dist /usr/share/nginx/html
