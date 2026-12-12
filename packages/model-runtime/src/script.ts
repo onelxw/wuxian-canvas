@@ -281,9 +281,13 @@ export function normalizePluginImages(result: unknown): string[] {
             if (typeof item === "string") return item;
             if (item && typeof item === "object") {
                 const record = item as Record<string, unknown>;
-                if (typeof record.dataUrl === "string") return record.dataUrl;
+                const dataUrl = typeof record.dataUrl === "string" ? record.dataUrl.trim() : "";
+                if (dataUrl.startsWith("data:")) return dataUrl;
+                // 同一张图可能同时带有原图和临时外链，优先使用无需跨域读取的原图。
+                const base64 = typeof record.b64_json === "string" ? record.b64_json.trim() : "";
+                if (base64) return base64.startsWith("data:") ? base64 : `data:image/png;base64,${base64}`;
+                if (dataUrl) return dataUrl;
                 if (typeof record.url === "string") return record.url;
-                if (typeof record.b64_json === "string") return `data:image/png;base64,${record.b64_json}`;
             }
             return "";
         })

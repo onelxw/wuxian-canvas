@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { lexer, walkTokens } from "marked";
 import { builtinCallScripts } from "@infinite-canvas/model-runtime/call-scripts/builtin";
+import { normalizePluginImages } from "@infinite-canvas/model-runtime/script";
 import type { CallScript } from "@infinite-canvas/shared/models";
 
 // 只运行真实脚本 main；网络、流事件与素材转换使用固定样例，不需要账号。
@@ -884,6 +885,17 @@ for (const response of [{ status: "expired" }, { status: "done", video: { url: v
         result: { status: "failed" },
     });
 }
+
+test("图片协议优先读取内嵌原图，保留纯链接和多图顺序", () => {
+    assert.deepEqual(normalizePluginImages([
+        { url: imageUrl, b64_json: "AA==" },
+        { dataUrl: imageUrl, b64_json: imageData },
+        { dataUrl: imageData, url: imageUrl, b64_json: "AQ==" },
+        { url: lastImageUrl, b64_json: " " },
+        { dataUrl: imageUrl },
+        imageUrl,
+    ]), [imageData, imageData, imageData, lastImageUrl, imageUrl, imageUrl]);
+});
 
 test("每个内置脚本都有独立输入输出样例，且 ID 不重复", () => {
     const actual = builtinCallScripts.map((script) => script.id).sort();
