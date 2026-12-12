@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,7 +9,7 @@ import { once } from "node:events";
 import { packTar } from "modern-tar";
 import { FsStorage } from "../storage/fs-storage.js";
 import { PluginManager } from "./manager.js";
-import { PLUGIN_PACKAGE_MAX_BYTES, createPluginPackage } from "@infinite-canvas/shared/plugins";
+import { DEFAULT_PLUGIN_REGISTRY, PLUGIN_PACKAGE_MAX_BYTES, createPluginPackage } from "@infinite-canvas/shared/plugins";
 import { createCanvasHttpApp } from "../server/http.js";
 import { CanvasSession } from "../canvas/session.js";
 
@@ -45,7 +44,7 @@ test("手写插件目录靠扫描发现，默认停用，启停、读取与卸�
     assert.equal((await manager.list()).length, 0);
 });
 
-test("本地插件从当前下载源更新并保留启用状态，支持上传且仅向同源开放客户端文件", async (t) => {
+test("本地插件源只读，更新保留启用状态，支持上传且仅向同源开放客户端文件", async (t) => {
     const directory = await mkdtemp(path.join(tmpdir(), "canvas-plugin-install-"));
     const storage = await FsStorage.open(path.join(directory, "workspace"));
     const manager = new PluginManager(storage);
@@ -55,32 +54,34 @@ test("本地插件从当前下载源更新并保留启用状态，支持上传�
         "dist/client.js": "export default {};", "dist/client.js.files.json": JSON.stringify({ files: ["dist/client.js", "dist/plugin.css"], styles: ["dist/plugin.css"] }),
         "dist/plugin.css": css, "icon.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>', "GUIDE.md": "# 插件教程", "secret.txt": "private",
     });
-    let prefix = "";
-    const registry = createServer(async (req, res) => {
-        const bytes = await bundle();
-        if (req.url === `${prefix}/fixture.tgz`) { res.end(bytes); return; }
-        if (req.url === `${prefix}/index.json`) {
-            res.setHeader("content-type", "application/json");
-            res.end(JSON.stringify({ version: 1, plugins: [{ name: "canvas-plugin-fixture", title: "夹具", versions: { [version]: { tarball: "fixture.tgz", integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`, host: ">=1.0.0", pluginApi: 3 } } }] }));
-            return;
-        }
-        res.writeHead(404).end();
-    }).listen(0, "127.0.0.1");
     const http = createCanvasHttpApp({ url: "" }, new CanvasSession(), { storage, plugins: manager }).listen(0, "127.0.0.1");
-    await Promise.all([once(registry, "listening"), once(http, "listening")]);
+    await once(http, "listening");
     t.after(async () => {
-        for (const server of [registry, http]) { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
+        http.closeAllConnections();
+        await new Promise<void>((resolve) => http.close(() => resolve()));
         await manager.close(); await storage.close(); await rm(directory, { recursive: true, force: true });
     });
-    const origin = `http://127.0.0.1:${(registry.address() as { port: number }).port}`;
-    await manager.configure({ registry: `${origin}/index.json` });
+    const api = `http://127.0.0.1:${(http.address() as { port: number }).port}`;
+    const request = globalThis.fetch;
+    t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+        if (url.startsWith(`${api}/`)) return request(url, init);
+        const bytes = await bundle();
+        if (url === new URL("fixture.tgz", DEFAULT_PLUGIN_REGISTRY).href) return new Response(bytes);
+        assert.equal(url, DEFAULT_PLUGIN_REGISTRY);
+        return Response.json({ version: 1, plugins: [{ name: "canvas-plugin-fixture", title: "夹具", versions: { [version]: { tarball: "fixture.tgz", integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`, host: ">=1.0.0", pluginApi: 3 } } }] });
+    });
+    const config = { registry: "https://registry.example/index.json" };
+    await storage.save("privateConfig", "plugin-manager", { config }, "plugin-manager");
+    const change = await fetch(`${api}/api/plugins/config`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(config) });
+    assert.equal(change.ok, false);
+    assert.equal((await manager.config()).registry, DEFAULT_PLUGIN_REGISTRY);
+    assert.equal((await manager.index()).plugins.length, 1);
     const first = await manager.install({ name: "canvas-plugin-fixture", version: "latest", host: "1.0.0" });
     assert.deepEqual([first.package.infiniteCanvas.id, first.enabled, first.package.description], ["fixture", true, "测试"]);
     assert.equal(await manager.source("fixture", "1.0.0"), "export default {};");
     assert.equal(await manager.asset("fixture", "1.0.0", "readme"), "# 插件教程");
     assert.match(await manager.asset("fixture", "1.0.0", "icon"), /^data:image\/svg\+xml;base64,/);
     await assert.rejects(manager.asset("fixture", "2.0.0", "readme"));
-    const api = `http://127.0.0.1:${(http.address() as { port: number }).port}`;
     const headers = {};
     const resource = (generation: string) => `${api}/api/plugins/fixture/files/1.0.0/${generation}/${randomUUID()}`;
     const original = resource(first.clientFiles!.generation);
@@ -92,10 +93,8 @@ test("本地插件从当前下载源更新并保留启用状态，支持上传�
     await manager.enable("fixture", false);
     version = "2.0.0";
     css = ".fixture { color: blue }";
-    prefix = "/new";
-    await manager.configure({ registry: `${origin}${prefix}/index.json` });
     const updated = await manager.install({ name: "canvas-plugin-fixture", version: "latest", host: "1.0.0" });
-    assert.equal(updated.registry, `${origin}${prefix}/index.json`);
+    assert.equal(updated.registry, DEFAULT_PLUGIN_REGISTRY);
     assert.equal(updated.enabled, false);
     assert.equal((await manager.list()).length, 1);
     assert.equal(await (await fetch(`${api}/api/plugins/fixture/files/2.0.0/${updated.clientFiles!.generation}/${randomUUID()}/dist/plugin.css`, { headers })).text(), css);

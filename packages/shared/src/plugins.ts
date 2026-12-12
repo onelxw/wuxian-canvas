@@ -45,7 +45,6 @@ export const pluginIndexSchema = z.object({
     version: z.literal(1),
     plugins: z.array(z.object({ name: z.string().min(1), title: z.string().min(1), description: z.string().optional(), author: z.string().optional(), icon: z.string().optional(), versions: z.record(z.string(), pluginVersionSchema) }).strict()),
 }).strict();
-export const pluginRegistrySchema = z.object({ registry: z.string().url().refine((value) => ["http:", "https:"].includes(new URL(value).protocol) && new URL(value).pathname.endsWith(".json")) }).strict();
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
 export type PluginPackage = z.infer<typeof pluginPackageSchema>;
@@ -54,7 +53,6 @@ export type PluginPackageInfo = { id: string; name: string; version: string };
 export type PluginInstall = z.infer<typeof pluginInstallSchema>;
 export type PluginIndex = z.infer<typeof pluginIndexSchema>;
 export type PluginIndexEntry = PluginIndex["plugins"][number];
-export type PluginRegistryConfig = z.infer<typeof pluginRegistrySchema>;
 export type PluginScopeKind = z.infer<typeof scopeSchema>;
 
 export type PluginRuntimeStatus = "starting" | "active" | "disabled" | "failed";
@@ -83,7 +81,7 @@ export function readPluginClientFiles(pkg: PluginPackage, generation: string, in
  */
 export type InstalledPlugin = {
     package: PluginPackage;
-    /** 记录当前安装包的来源。下次更新使用设置中的下载源。 */
+    /** 仅记录安装包来源，更新时统一使用无限次元插件源。 */
     registry: string;
     enabled: boolean;
     installedAt: string;
@@ -106,8 +104,8 @@ export type PluginStorage = {
 export const pluginErrorMessages = {
     PLUGIN_INVALID: "这个软件包不是可用的画布插件，请检查包名和版本。",
     PLUGIN_INCOMPATIBLE: "这个插件暂时没有适配当前软件版本的版本，请更新软件后再安装。",
-    PLUGIN_DOWNLOAD_FAILED: "无法获取插件，请检查下载源地址和网络后重试。",
-    PLUGIN_INSTALL_FAILED: "插件安装未完成，请检查插件名称、版本和下载源后重试。",
+    PLUGIN_DOWNLOAD_FAILED: "无法获取插件，请检查网络后重试。",
+    PLUGIN_INSTALL_FAILED: "插件安装未完成，请检查插件名称和版本后重试。",
     PLUGIN_PACKAGE_TOO_LARGE: "插件包超过 30 MB，请精简素材后重试。",
     PLUGIN_PACKAGE_INVALID: "无法读取插件包，请确认上传的是 pnpm pack 生成的 .tgz 文件。",
     PLUGIN_LOAD_FAILED: "插件启动失败，请停用后重新启用，或更新插件。",
@@ -144,10 +142,9 @@ export function getPluginErrorMessage(error: unknown) {
  */
 export interface PluginAdapter {
     list(): Promise<InstalledPlugin[]>;
-    config(): Promise<PluginRegistryConfig & { skipThirdPartyPlugins?: boolean }>;
+    config(): Promise<{ registry: string; skipThirdPartyPlugins?: boolean }>;
     /** 读取当前下载源的插件市场列表。 */
     index(): Promise<PluginIndex>;
-    configure(config: PluginRegistryConfig): Promise<void>;
     /** 同名插件再次安装即更新；失败直接报错，不回滚。 */
     install(request: PluginInstall, signal?: AbortSignal): Promise<InstalledPlugin>;
     /** 读取上传的 npm 插件包，仅供管理操作识别目标插件，不写入安装记录。 */

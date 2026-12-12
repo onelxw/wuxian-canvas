@@ -17,7 +17,6 @@ export function createHttpPlugins(): PluginAdapter {
         config: () => request("/config"),
         index: () => request("/index"),
         localDirectory: () => request("/local-directory"),
-        configure: (config) => request("/config", json("PUT", config)),
         install: (spec, signal) => request("/install", json("POST", spec, signal)),
         inspectPackage: (bytes) => request("/package/inspect", binary(bytes)),
         installPackage: (bytes, signal) => request("/package", binary(bytes, signal)),

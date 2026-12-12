@@ -8,7 +8,6 @@ import { installPlugin } from "@workbench/lib/plugins/manager";
 import { plugins as adapter } from "@workbench/services/plugins/runtime";
 import { usePluginStore } from "@workbench/stores/use-plugin-store";
 
-/** 当前下载源发布的插件列表；更换下载源后由调用方换 key 重新加载。 */
 export function PluginMarket() {
     const installed = usePluginStore((state) => state.plugins);
     const [index, setIndex] = useState<PluginIndex>();

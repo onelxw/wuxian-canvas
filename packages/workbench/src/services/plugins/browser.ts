@@ -1,6 +1,6 @@
 import { unpackTar } from "modern-tar";
 import mime from "mime";
-import { PLUGIN_PACKAGE_MAX_BYTES, assertPluginConflicts, type InstalledPlugin, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PluginError, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, readPluginArchive, pluginRegistrySchema, type PluginAdapter, type PluginInstall, type PluginPackageInfo, type PluginRegistryConfig } from "@infinite-canvas/shared/plugins";
+import { PLUGIN_PACKAGE_MAX_BYTES, assertPluginConflicts, type InstalledPlugin, readPluginClientFiles, DEFAULT_PLUGIN_REGISTRY, PluginError, fetchPluginIndex, fetchPluginTarball, pluginArchiveFiles, readPluginArchive, type PluginAdapter, type PluginInstall, type PluginPackageInfo } from "@infinite-canvas/shared/plugins";
 import { storage } from "@workbench/services/storage/runtime";
 import { network } from "@workbench/services/network/runtime";
 
@@ -33,7 +33,6 @@ export function createBrowserPlugins(): PluginAdapter {
             }
         }
     };
-    const config = async () => (await collection.getItem<PluginRegistryConfig>("config")) ?? { registry: DEFAULT_PLUGIN_REGISTRY };
     const fetchResource = async (url: string, signal?: AbortSignal) => {
         const response = await fetch(network.url(url), { signal });
         if (!response.ok) throw new PluginError("PLUGIN_DOWNLOAD_FAILED");
@@ -96,14 +95,12 @@ export function createBrowserPlugins(): PluginAdapter {
     });
     return {
         list: records,
-        config,
-        index: async () => fetchPluginIndex(fetchResource, (await config()).registry),
-        configure: (value) => write(async () => { await collection.setItem("config", pluginRegistrySchema.parse(value)); }),
+        config: async () => ({ registry: DEFAULT_PLUGIN_REGISTRY }),
+        index: () => fetchPluginIndex(fetchResource, DEFAULT_PLUGIN_REGISTRY),
         install: async (request: PluginInstall, signal) => {
             try {
-                const { registry } = await config();
-                const { bytes } = await fetchPluginTarball(fetchResource, registry, request, signal);
-                const { record, files, source } = await archiveRecord(bytes, registry, signal, request.name);
+                const { bytes } = await fetchPluginTarball(fetchResource, DEFAULT_PLUGIN_REGISTRY, request, signal);
+                const { record, files, source } = await archiveRecord(bytes, DEFAULT_PLUGIN_REGISTRY, signal, request.name);
                 return await commit(record, files, source, signal);
             } catch (error) {
                 if (signal?.aborted) throw error;

@@ -16,7 +16,7 @@ import type { OpenNodePanel } from "../src/pages/canvas/hooks/use-plugin-host";
 import { PLUGIN_PACKAGE_MAX_BYTES, getPluginErrorMessage, PluginError, pluginErrorMessages, pluginPackageSchema, type InstalledPlugin, type PluginPackage } from "@infinite-canvas/shared/plugins";
 import { createMemoryCollection, createMemoryStorage, createMemoryWorkspaceConfig } from "./helpers/storage";
 import { initializeWorkspaceConfig } from "../src/services/workspace-config/runtime";
-import { initializeStorage } from "../src/services/storage/runtime";
+import { initializeStorage, storage } from "../src/services/storage/runtime";
 import { initializeNetwork } from "../src/services/network/runtime";
 import { createBrowserPlugins } from "../src/services/plugins/browser";
 import { initializePlugins } from "../src/services/plugins/runtime";
@@ -516,7 +516,7 @@ test("跨项目操作不能写回；订阅自动清理，模型响应不能跨�
     assert.equal(other.getSnapshot().revision, 0);
 });
 
-test("浏览器切换下载源后从当前源更新插件，校验失败保留原安装", async (t) => {
+test("浏览器忽略已保存的下载源，插件列表、安装和更新使用无限次元源，校验失败保留原安装", async (t) => {
     assert.equal(pluginPackageSchema.safeParse({ ...pkg, infiniteCanvas: { ...pkg.infiniteCanvas, id: "plugin-manager" } }).success, false);
     const metadata = { ...pkg, infiniteCanvas: { ...pkg.infiniteCanvas, icon: "icon.svg", readme: "GUIDE.md" } };
     const guide = "# 使用说明\n\n测试教程";
@@ -526,18 +526,21 @@ test("浏览器切换下载源后从当前源更新插件，校验失败保留�
     const tar = gzipSync(await packTar(Object.entries(files).map(([name, body]) => ({ header: { name, size: Buffer.byteLength(body), type: "file" }, body }))));
     let integrity = `sha512-${createHash("sha512").update(tar).digest("base64")}`;
     const download = t.mock.method(globalThis, "fetch", async (url: string) => url.endsWith("test.tgz") ? new Response(tar) : Response.json({ version: 1, plugins: [{ name: pkg.name, title: "测试", versions: { "1.0.0": { tarball: "test.tgz", integrity, host: ">=1.0.0", pluginApi: 3 } } }] }));
+    const registry = "https://raw.githubusercontent.com/onelxw/wuxian-canvas/plugins-dist-v1/index.json";
+    await storage.pluginData("plugin-manager").setItem("config", { registry: "https://registry.example/index.json" });
+    assert.equal((await adapter.config()).registry, registry);
+    assert.equal("configure" in adapter, false);
+    await adapter.index();
     await adapter.install({ name: pkg.name, version: "^1", host: "1.0.0" });
     assert.equal(await adapter.source("test", "1.0.0"), source);
     await assert.rejects(adapter.source("test", "2.0.0"));
     assert.equal(await adapter.asset("test", "1.0.0", "readme"), guide);
     assert.equal(await adapter.asset("test", "1.0.0", "icon"), `data:image/svg+xml;base64,${Buffer.from(icon).toString("base64")}`);
     await assert.rejects(adapter.asset("test", "2.0.0", "readme"));
-    const registry = "https://registry.example/new/index.json";
-    await adapter.configure({ registry });
-    download.mock.resetCalls();
     const updated = await adapter.install({ name: pkg.name, version: "latest", host: "1.0.0" });
     assert.equal(updated.registry, registry);
-    assert.deepEqual(download.mock.calls.map(call => call.arguments[0]), [registry, "https://registry.example/new/test.tgz"]);
+    const tarball = new URL("test.tgz", registry).href;
+    assert.deepEqual(download.mock.calls.map(call => call.arguments[0]), [registry, registry, tarball, registry, tarball]);
     integrity = "sha512-invalid";
     await assert.rejects(adapter.install({ name: pkg.name, version: "latest", host: "1.0.0" }));
     assert.equal((await adapter.list()).find((item) => item.package.name === pkg.name)?.package.version, "1.0.0");
@@ -817,7 +820,7 @@ test("主题仅恢复明确选择的提供者，停用保留选择且基础主�
     await deactivatePlugin("theme-a");
 });
 
-test("下载不阻塞配置和停用，提交保留最新意愿，卸载取消迟到安装", async (t) => {
+test("下载不阻塞停用，提交保留最新意愿，卸载取消迟到安装", async (t) => {
     const { installPlugin, uninstallPlugin, refreshPlugins } = await import("../src/lib/plugins/manager");
     const manifest = { ...pkg, name: "canvas-plugin-download", infiniteCanvas: { ...pkg.infiniteCanvas, id: "download" } };
     const bytes = gzipSync(await packTar(Object.entries({ "package/package.json": JSON.stringify(manifest), "package/dist/client.js": "export default {};" }).map(([name, body]) => ({ header: { name, size: Buffer.byteLength(body), type: "file" }, body }))));
@@ -835,9 +838,7 @@ test("下载不阻塞配置和停用，提交保留最新意愿，卸载取消�
     pause = true;
     const updating = adapter.install(request);
     await requested.promise;
-    await adapter.configure({ registry: "https://updated.example/index.json" });
     await adapter.enable("download", false);
-    assert.equal((await adapter.config()).registry, "https://updated.example/index.json");
     finish.resolve();
     assert.equal((await updating).enabled, false);
     requested = deferred();
