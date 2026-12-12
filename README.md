@@ -38,7 +38,9 @@ pnpm dev:web
 | CLI 本地工作台 | `pnpm dev --open` | 本机工作区 |
 | 桌面版 | `pnpm dev:desktop` | 本机工作区 |
 
-使用 Docker 构建本仓库的 Web 版时，运行 `docker compose -f docker-compose.local.yml up --build -d`。默认的 `docker-compose.yml` 指向上游镜像，不包含本仓库的二开改动。
+## Docker 部署
+
+在仓库根目录运行 `docker compose up -d --build`，即可使用当前源码构建并启动 Web 版。默认访问地址为 [http://localhost:3020](http://localhost:3020)。后续先运行 `git pull --ff-only origin main`，再执行同一条部署命令。详见 [Docker 部署说明](apps/docs/content/docs/overview/docker.mdx)。
 
 ## 文档与致谢
 

@@ -15,7 +15,7 @@
 
 比较二开改动时以 `63f6c59` 为准。直接从 `v1.0.0` 比较会把上游自己的 4 个提交也算进来。后续同步保留这个起点，在文末追加实际合入的上游提交。
 
-## 首批改动
+## 二开改动
 
 | 提交 | 用户可见的变化 | 合并上游时重点检查 |
 | --- | --- | --- |
@@ -25,6 +25,7 @@
 | [`8203135`](https://github.com/onelxw/wuxian-canvas/commit/8203135af344fa68390058cf8f59c1f0351f0709) | 首次访问默认浅色，刷新时沿用用户选择。 | [主题状态](packages/workbench/src/stores/use-theme-store.ts)、[Web 入口](apps/web/index.html)、[本地版入口](apps/cli/ui/index.html) |
 | [`b19e6b3`](https://github.com/onelxw/wuxian-canvas/commit/b19e6b325fc49462a26a8491097af99810caaa48) | 清空 7 个内置提示词来源，读取和导入配置时保留自定义来源。 | [来源定义](packages/workbench/src/services/api/prompt-source-presets.ts)、[来源存储](packages/workbench/src/stores/use-prompt-source-store.ts) |
 | [`2c7b6f3`](https://github.com/onelxw/wuxian-canvas/commit/2c7b6f3ce11bb4c45eabe9f69f75f418b7a7e848) | 工作台左上角、浏览器标签页使用「无限次元」及两套主题图标。 | [布局](packages/workbench/src/layouts/user-layout.tsx)、[主题图标切换](packages/workbench/src/components/layout/app-providers.tsx)、[图标资源](packages/workbench/public/) |
+| [`19b5156`](https://github.com/onelxw/wuxian-canvas/commit/19b5156a8728770864c048d1daff4112c3f0cc9f) | 在仓库根目录执行 `docker compose up -d --build`，默认从当前源码构建 Web 版，宿主机端口为 `3020`。 | 保留[默认 Compose 配置](docker-compose.yml)的本地构建和 `3020:3000` 映射，核对 [Dockerfile](Dockerfile) 和 [Nginx 监听端口](nginx.conf)。 |
 
 **渠道与协议分开维护。** 固定的是服务地址。模型列表仍支持 `/v1/models` 和 `/v1beta/models`。首批改动保留了文本、图片、视频、音频的 24 个内置调用方式以及自定义脚本能力。上游新增协议时，检查[调用脚本](packages/model-runtime/src/call-scripts/)、[模型编辑器](packages/workbench/src/components/layout/channel-editor-panel.tsx)和[协议选择器](packages/workbench/src/components/layout/model-call-select-modal.tsx)，避免把其他服务的密钥带到固定地址。
 
@@ -68,4 +69,4 @@ git status
 
 | 已纳入的上游提交 | 本仓库处理 |
 | --- | --- |
-| [`63f6c59`](https://github.com/basketikun/infinite-canvas/commit/63f6c597911a18954ea7ae26aa0b56dea27fbfce) | 首次导入，保留上游历史，在此基础上完成以上 6 项改动。 |
+| [`63f6c59`](https://github.com/basketikun/infinite-canvas/commit/63f6c597911a18954ea7ae26aa0b56dea27fbfce) | 首次导入，保留上游历史，在此基础上完成首批 6 项改动。 |

@@ -1,34 +1,34 @@
 ---
 title: Docker 部署
-description: 使用 Docker Compose 部署无限画布
+description: 使用 Docker Compose 从源码部署无限次元 Web 版
 ---
 
 # Docker 部署
 
 Docker 镜像只包含纯 Web 版：nginx 托管静态页面，数据保存在访问者的浏览器，不支持外部 Agent 连接。需要完整功能请在自己电脑上使用 [CLI 本地版](/docs/overview/quick-start)；CLI 本地版仅供个人在本机使用，请不要部署到服务器。
 
-> 从 v0.20.0 及更早版本升级：1.0 不兼容旧版浏览器数据，升级后原有作品不会出现在新工作台。需要继续使用旧数据时，把 `docker-compose.yml` 中的镜像改为 `ghcr.io/basketikun/infinite-canvas:v0.20.0`。
+> 从上游 v0.20.0 及更早版本升级时请注意，1.0 不兼容旧版浏览器数据，升级后原有作品不会出现在新工作台。需要访问旧数据时，请保留原来的旧版部署。
 
-## 使用发布镜像
+## 首次部署
 
-```bash
-git clone git@github.com:basketikun/infinite-canvas.git
-cd infinite-canvas
-docker compose up -d
-```
-
-启动后访问：
-
-```text
-http://localhost:3000
-```
-
-## 本地构建镜像
-
-如果需要基于当前源码构建镜像：
+服务器安装 Git、Docker 和 Docker Compose 后，运行以下命令。根目录的 `docker-compose.yml` 使用当前源码和 `Dockerfile` 构建 Web 版。
 
 ```bash
-docker compose -f docker-compose.local.yml up -d --build
+git clone https://github.com/onelxw/wuxian-canvas.git
+cd wuxian-canvas
+docker compose up -d --build
+docker compose ps
+```
+
+宿主机的 `3020` 端口映射到容器内的 `3000` 端口。可在宿主机访问 [http://localhost:3020](http://localhost:3020)。如果反向代理运行在同一宿主机上，将站点根路径代理到 `http://127.0.0.1:3020`，并为域名启用 HTTPS。
+
+## 更新部署
+
+在仓库根目录拉取最新代码并重新构建。
+
+```bash
+git pull --ff-only origin main
+docker compose up -d --build
 ```
 
 ## 文档站镜像
@@ -64,14 +64,11 @@ docker compose -f docker-compose.local.yml up -d --build
 | `ANALYTICS_GA4_ID` | Google Analytics 4 衡量 ID（`G-XXXX`） |
 | `ANALYTICS_BAIDU_ID` | 百度统计站点 ID（`hm.js?` 后面那串 hash） |
 
-在 `docker-compose.yml` 的 `environment` 中配置（文件内已附注释示例），下例同时启用 GA4 与百度：
+要同时启用 GA4 与百度，在根目录 `docker-compose.yml` 的 `app` 服务下添加以下配置，保留现有构建和端口设置。
 
 ```yaml
 services:
   app:
-    image: ghcr.io/basketikun/infinite-canvas:latest
-    ports:
-      - "3000:3000"
     environment:
       ANALYTICS_GA4_ID: G-XXXXXXXXXX
       ANALYTICS_BAIDU_ID: e8263761cc5c32f5f7a855b8203b965a
@@ -80,10 +77,11 @@ services:
 或使用 `docker run`：
 
 ```bash
-docker run -d -p 3000:3000 \
+docker build -t wuxian-canvas:local .
+docker run -d -p 3020:3000 \
   -e ANALYTICS_GA4_ID=G-XXXXXXXXXX \
   -e ANALYTICS_BAIDU_ID=e8263761cc5c32f5f7a855b8203b965a \
-  ghcr.io/basketikun/infinite-canvas:latest
+  wuxian-canvas:local
 ```
 
 单页应用的路由切换会自动向所有已启用的统计上报 pageview。
