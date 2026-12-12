@@ -36,7 +36,7 @@ pnpm dev:web
 
 修改客户端插件时，可在独立终端运行 `pnpm --dir plugins/themes dev` 或 `pnpm --dir plugins/api-stats dev`。打开工作台开发页的「设置 → 插件」，启用插件后用「重新加载」查看修改。同一插件已经通过 npm 安装时，工作台优先使用安装版本。
 
-默认插件源位于本仓库的 `plugins-dist-v1` 分支，详见[插件打包与发布](/docs/development/plugin-development#打包与发布)。测试安装、更新和卸载时，可以在「设置 → 插件 → 插件安装 → 下载源设置」中填写本地静态服务的 `index.json` 地址。已有插件也从该地址更新。只测试安装包时，可执行 `pnpm pack`，在「设置 → 插件」点「上传插件包」选择生成的 `.tgz`。
+插件市场固定使用本仓库的 `plugins-dist-v1` 分支，详见[插件打包与发布](/docs/development/plugin-development#打包与发布)。测试未发布的安装包时，执行 `pnpm pack`，然后在「设置 → 插件 → 插件安装」点「上传插件包」选择生成的 `.tgz`。
 
 ## 本地数据与打包
 

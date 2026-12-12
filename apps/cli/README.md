@@ -54,7 +54,7 @@ pnpm --dir apps/cli pack
 ## 插件安装
 
 ```bash
-infinite-canvas plugin registry https://raw.githubusercontent.com/onelxw/wuxian-canvas/plugins-dist-v1/index.json --data-dir ~/Canvas
+infinite-canvas plugin registry --data-dir ~/Canvas
 infinite-canvas plugin add <包名>@<版本> --data-dir ~/Canvas
 infinite-canvas plugin update <包名> --data-dir ~/Canvas
 infinite-canvas plugin list --data-dir ~/Canvas
@@ -62,6 +62,6 @@ infinite-canvas plugin disable <插件ID> --data-dir ~/Canvas
 infinite-canvas plugin remove <插件ID> --data-dir ~/Canvas
 ```
 
-下载源按工作区保存，默认使用上面的无限次元插件源。安装和更新都读取当前设置，也可通过 `add --registry <地址>` 切换。命令行和管理页面共用安装器，插件解压到工作区 `plugins/<插件id>/`。关闭占用工作区的服务后使用命令行，运行中使用页面中的插件管理。
+命令行和工作台固定使用[无限次元插件源](https://raw.githubusercontent.com/onelxw/wuxian-canvas/plugins-dist-v1/index.json)安装和更新插件，`plugin registry` 仅查看地址。插件解压到工作区 `plugins/<插件id>/`。关闭占用工作区的服务后使用命令行，运行中使用页面中的插件管理。
 
 包必须包含预构建入口 `dist/client.js`（或根目录 `client.js`），插件 id 取包名。安装不执行生命周期脚本，client/host 配对版本，本地能力使用原有认证。官方示例和 SDK 尚未发布公共 npm；包格式与发布准备见 [插件开发文档](../docs/content/docs/development/plugin-development.mdx)。
