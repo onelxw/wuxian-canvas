@@ -452,10 +452,11 @@ export const tips = defineExtensionPoint<{ text: string }>({ id: "example:tips",
 | 方式 | 操作 |
 | --- | --- |
 | 直接发文件 | 用户在「设置 → 插件」点「上传插件包」选择 `.tgz` |
-| npm | 发布到 npm 后，用户在 CLI 运行 `infinite-canvas plugin add <包名>@<版本>` |
-| 软件源 | 自建插件源：静态目录根部放 `index.json`，列出插件、各版本的包路径、校验值、适用软件版本 `host` 与插件 API 版本 `pluginApi`；用户在「设置 → 插件 → 下载源设置」或 `infinite-canvas plugin registry <地址>` 中填写 |
+| 插件源 | 静态目录根部放 `index.json`，列出插件、各版本的包路径、校验值、适用软件版本 `host` 与插件 API 版本 `pluginApi`。用户通过插件市场或 CLI 的 `infinite-canvas plugin add <包名>@<版本>` 安装 |
 
-官方插件源是仓库的 `plugins-dist-v1` 分支，由「Publish Plugins」工作流构建并通过 `scripts/publish-plugin-index.mjs` 更新；同一版本号不能重复发布。安装时不执行包的生命周期脚本，插件解压到工作区 `plugins/<插件id>/`。
+默认使用[无限次元插件源](https://raw.githubusercontent.com/onelxw/wuxian-canvas/plugins-dist-v1/index.json)。在「设置 → 插件 → 插件安装 → 下载源设置」填写索引地址，或在 CLI 执行 `infinite-canvas plugin registry <地址>`。保存后，插件列表、新安装和已有插件的更新都使用当前源。已保存的自定义地址会保留。安装时不执行包的生命周期脚本，本地模式将插件解压到工作区 `plugins/<插件id>/`。
+
+维护者在 [Publish Plugins](https://github.com/onelxw/wuxian-canvas/actions/workflows/publish-plugins.yml) 选择 `main` 手动发布。工作流构建六个插件，通过 `scripts/publish-plugin-index.mjs` 将安装包、图标和索引发布到 `plugins-dist-v1` 分支。再次发布前，确认本次构建列表中每个插件的 `package.json` 版本号都未发布过，否则整批发布会中止。
 
 ## 规范
 

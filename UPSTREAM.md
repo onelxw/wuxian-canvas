@@ -26,8 +26,16 @@
 | [`b19e6b3`](https://github.com/onelxw/wuxian-canvas/commit/b19e6b325fc49462a26a8491097af99810caaa48) | 清空 7 个内置提示词来源，读取和导入配置时保留自定义来源。 | [来源定义](packages/workbench/src/services/api/prompt-source-presets.ts)、[来源存储](packages/workbench/src/stores/use-prompt-source-store.ts) |
 | [`2c7b6f3`](https://github.com/onelxw/wuxian-canvas/commit/2c7b6f3ce11bb4c45eabe9f69f75f418b7a7e848) | 工作台左上角、浏览器标签页使用「无限次元」及两套主题图标。 | [布局](packages/workbench/src/layouts/user-layout.tsx)、[主题图标切换](packages/workbench/src/components/layout/app-providers.tsx)、[图标资源](packages/workbench/public/) |
 | [`19b5156`](https://github.com/onelxw/wuxian-canvas/commit/19b5156a8728770864c048d1daff4112c3f0cc9f) | 在仓库根目录执行 `docker compose up -d --build`，默认从当前源码构建 Web 版，宿主机端口为 `3020`。 | 保留[默认 Compose 配置](docker-compose.yml)的本地构建和 `3020:3000` 映射，核对 [Dockerfile](Dockerfile) 和 [Nginx 监听端口](nginx.conf)。 |
+| [`514e4b6`](https://github.com/onelxw/wuxian-canvas/commit/514e4b63898e1ea6c5ec327299b43724158ebecc) | 画布节点可上传参考图或从资产库选择图片，自动连到当前节点。 | [参考图入口](packages/workbench/src/components/canvas/canvas-node-reference-bar.tsx)、[素材导入](packages/workbench/src/lib/canvas/media-import.ts)、[节点生成](packages/workbench/src/pages/canvas/hooks/use-node-generation.ts) |
+| [`030db4a`](https://github.com/onelxw/wuxian-canvas/commit/030db4a18999ab941ee96ac4171549466503252d) | 默认使用[无限次元插件源](https://raw.githubusercontent.com/onelxw/wuxian-canvas/plugins-dist-v1/index.json)，切换后已有插件也从当前源更新。 | 核对[默认地址](packages/shared/src/plugins.ts)、[浏览器安装器](packages/workbench/src/services/plugins/browser.ts)和[本地安装器](packages/server/src/plugins/manager.ts)。保留自定义下载源和手动上传。 |
 
 **渠道与协议分开维护。** 固定的是服务地址。模型列表仍支持 `/v1/models` 和 `/v1beta/models`。首批改动保留了文本、图片、视频、音频的 24 个内置调用方式以及自定义脚本能力。上游新增协议时，检查[调用脚本](packages/model-runtime/src/call-scripts/)、[模型编辑器](packages/workbench/src/components/layout/channel-editor-panel.tsx)和[协议选择器](packages/workbench/src/components/layout/model-call-select-modal.tsx)，避免把其他服务的密钥带到固定地址。
+
+## 维护插件源
+
+[首次发布](https://github.com/onelxw/wuxian-canvas/actions/runs/48937598704)包含调用统计、3D 导演台、多格式渲染器、3D 全景节点、主题和 WebDAV 同步。源码在 `main` 的 [plugins/](plugins/) 下，安装包和索引在独立的 [plugins-dist-v1 分支](https://github.com/onelxw/wuxian-canvas/tree/plugins-dist-v1)。
+
+同步上游时留意宿主版本和 `PLUGIN_API_VERSION` 的变化。需要发布新插件包时，按[插件发布说明](apps/docs/content/docs/development/plugin-development.mdx#打包与发布)更新版本并手动运行工作流。每次发布都会重建分支历史，保留索引中的已发布版本。请勿把源码提交到该分支。
 
 ## 查看尚未合入的上游更新
 
@@ -62,7 +70,7 @@ git status
 如有冲突，按上表逐项核对，解决后用 `git add` 标记已处理的文件。需要取消这次尚未提交的合并时，执行 `git merge --abort`。
 
 1. 运行 `git rev-parse upstream/main`，把本次引入的完整提交号和冲突处理摘要记入下表，再执行 `git add UPSTREAM.md`。
-2. 按[待测试清单](apps/docs/content/docs/progress/pending-test.mdx)检查渠道、模型协议、首页、主题和提示词来源。涉及调用脚本时，运行 `pnpm --dir packages/workbench exec node --import tsx --test tests/call-scripts.test.ts`。
+2. 按[待测试清单](apps/docs/content/docs/progress/pending-test.mdx)检查渠道、模型协议、首页、主题、提示词来源、参考图和插件换源更新。涉及调用脚本时，运行 `pnpm --dir packages/workbench exec node --import tsx --test tests/call-scripts.test.ts`。
 3. 用 `git diff --cached --stat` 核对后，执行 `git commit` 和 `git push -u origin HEAD`。在 **onelxw/wuxian-canvas** 创建目标为 `main` 的 PR，说明变更、验证结果与风险，确认后使用 **Create a merge commit** 合并。这样下一次比较能识别已经合入的上游提交。
 
 ## 上游同步记录
