@@ -1,11 +1,12 @@
 import type { ObjectStorageConfig } from "@infinite-canvas/shared/object-storage";
+import { getFixedChannel } from "@infinite-canvas/shared/channels";
 import { defaultWorkspaceConfig, workspaceConfigSchema, type WorkspaceConfig } from "@infinite-canvas/shared/workspace-config";
 import { workspaceConfig } from "./workspace-config/runtime";
 import saveAs from "file-saver";
 
 import { callScriptsSaved, updateCallScripts, useCallScriptStore } from "@workbench/stores/use-call-script-store";
 import type { CallScript } from "@infinite-canvas/shared/models";
-import { updateChannels, channelWrites, useConfigStore, type AiConfig } from "@workbench/stores/use-config-store";
+import { updateChannels, channelWrites, useConfigStore, withChannels, type AiConfig } from "@workbench/stores/use-config-store";
 import { workspaceConfigWrites, saveWorkspaceConfig } from "@workbench/stores/use-workspace-config-store";
 import { usePromptSourceStore, type PromptSourceSchedule } from "@workbench/stores/use-prompt-source-store";
 import type { PromptSource } from "@workbench/services/api/prompt-source-presets";
@@ -48,13 +49,17 @@ export async function importAppConfig(file: File) {
     await Promise.all([channelWrites.flush(), workspaceConfigWrites.flush()]);
     const { scripts, removedBuiltinIds } = data.callScripts;
     await updateCallScripts(() => ({ scripts, removedBuiltinIds }));
-    const currentGroups = useConfigStore.getState().config.channels.flatMap((channel) => channel.groups);
-    void updateChannels(config.channels.map((channel) => ({ ...channel, groups: channel.groups.map((group) => {
-        const current = currentGroups.find((item) => item.id === group.id);
-        return { ...group, hasApiKey: Boolean(group.apiKey || (group.hasApiKey && (current?.apiKey || current?.hasApiKey))) };
-    }) })));
-    await channelWrites.flush();
+    const channel = getFixedChannel(config.channels);
+    if (channel.groups.length) {
+        const currentGroups = useConfigStore.getState().config.channels[0].groups;
+        const groups = channel.groups.map((group) => {
+            const current = currentGroups.find((item) => item.id === group.id);
+            return { ...group, hasApiKey: Boolean(group.apiKey || (group.hasApiKey && (current?.apiKey || current?.hasApiKey))) };
+        });
+        void updateChannels([{ ...channel, groups }]);
+        await channelWrites.flush();
+    }
     await saveWorkspaceConfig(workspace.data);
-    useConfigStore.setState({ config: { ...config, channels: useConfigStore.getState().config.channels } });
+    useConfigStore.setState((state) => ({ config: withChannels(config, state.config.channels) }));
     usePromptSourceStore.getState().saveConfig(data.promptSources);
 }

@@ -167,7 +167,7 @@ export function ModelPicker({ id, config, value, onChange, capability, className
 function emptyModelLabel(config: AiConfig, capability?: ModelCapability) {
     const label = capability ? modelCapabilityLabels[capability] : "";
     if (capability && config.models.length) return `请先在渠道里为${label}指定模型`;
-    return config.models.length ? `暂无匹配的${label}模型` : "请先到配置里添加渠道和模型";
+    return config.models.length ? `暂无匹配的${label}模型` : "请先在渠道设置中添加模型";
 }
 
 function modelProviderLabel(config: AiConfig, model: string) {

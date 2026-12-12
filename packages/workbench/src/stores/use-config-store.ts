@@ -11,7 +11,7 @@ import { defaultCallScriptId } from "@workbench/lib/model-utils";
 import { defaultGenerationOptions, normalizeGenerationOptions, type GenerationOptions } from "@workbench/lib/generation-options";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { listCallScripts } from "./use-call-script-store";
-import type { ModelChannel, ModelGroup, ChannelModel } from "@infinite-canvas/shared/channels";
+import { fixedChannel, getFixedChannel, type ModelChannel, type ModelGroup, type ChannelModel } from "@infinite-canvas/shared/channels";
 import type { CallScript, ModelCapability } from "@infinite-canvas/shared/models";
 import type { AgentModelSettings, ModelCall, ReasoningEffort } from "@infinite-canvas/shared/model-execution";
 
@@ -52,15 +52,14 @@ export type AiConfig = {
 
 export const CONFIG_STORE_KEY = "infinite-canvas-v1:ai_config_store";
 const GROUP_MODEL_SEPARATOR = "::";
-const OPENAI_BASE_URL = "https://api.openai.com";
 export const LOCAL_PROXY_PACKAGE = "@basketikun/canvas-proxy";
 export const DEFAULT_LOCAL_PROXY_URL = "http://127.0.0.1:23210";
 
 export const defaultConfig: AiConfig = {
     channelMode: "local",
-    baseUrl: OPENAI_BASE_URL,
+    baseUrl: fixedChannel.baseUrl,
     apiKey: "",
-    channels: [{ id: "default", name: "默认渠道", baseUrl: "", groups: [] }],
+    channels: normalizeChannels([]),
     model: "",
     imageModel: "",
     videoModel: "",
@@ -163,7 +162,7 @@ export function getModelConfigIssue(config: AiConfig, value: string, scripts: Ca
     else if (script.capability !== model.capability) reason = "scriptCapabilityMismatch";
     else if (!script.source) reason = "scriptEmpty";
     else return null;
-    return { message: ({ "modelRequired": "尚未选择模型，请关闭设置，在生成面板选择模型后重新发送。", "groupUnavailable": `模型「${name}」原来使用的渠道或分组已不存在，请在生成面板重新选择。`, "modelUnavailable": `当前分组无法确定模型「${name}」，请添加该模型，或在生成面板重新选择对应分组的模型。`, "baseUrlRequired": `渠道「${channel?.name}」未填写服务地址，请编辑该渠道并填写服务地址。`, "apiKeyRequired": `分组「${group?.name}」未填写密钥，请编辑该分组并填写 API Key。`, "scriptRequired": `模型「${name}」尚未选择调用方式，请在渠道设置中选择。`, "scriptUnavailable": `模型「${name}」所选调用方式已被删除或不可用，请在渠道设置中重新选择。`, "scriptCapabilityMismatch": `模型「${name}」所选调用方式与模型用途不匹配，请在渠道设置中重新选择。`, "scriptEmpty": `模型「${name}」所选调用方式没有内容，请重新选择或补全调用脚本。` } as Record<string, string>)[reason], channelId: channel?.id, groupId: group?.id };
+    return { message: ({ "modelRequired": "尚未选择模型，请关闭设置，在生成面板选择模型后重新发送。", "groupUnavailable": `模型「${name}」原来使用的渠道或分组已不存在，请在生成面板重新选择。`, "modelUnavailable": `当前分组无法确定模型「${name}」，请添加该模型，或在生成面板重新选择对应分组的模型。`, "baseUrlRequired": `渠道「${channel?.name}」的服务地址不可用，请刷新后重试。`, "apiKeyRequired": `分组「${group?.name}」未填写密钥，请编辑该分组并填写 API Key。`, "scriptRequired": `模型「${name}」尚未选择调用方式，请在渠道设置中选择。`, "scriptUnavailable": `模型「${name}」所选调用方式已被删除或不可用，请在渠道设置中重新选择。`, "scriptCapabilityMismatch": `模型「${name}」所选调用方式与模型用途不匹配，请在渠道设置中重新选择。`, "scriptEmpty": `模型「${name}」所选调用方式没有内容，请重新选择或补全调用脚本。` } as Record<string, string>)[reason], channelId: channel?.id, groupId: group?.id };
 }
 
 export const useConfigStore = create<ConfigStore>()(persist(
@@ -185,7 +184,7 @@ export const useConfigStore = create<ConfigStore>()(persist(
         storage: createJSONStorage(() => localStorage),
         version: 3,
         partialize: (state) => ({ config: { ...state.config, channels: [], models: [], apiKey: "", baseUrl: "" } }),
-        merge: (persisted, current) => ({ ...current, config: { ...defaultConfig, ...(persisted as Pick<ConfigStore, "config"> | undefined)?.config, channels: [], models: [] } }),
+        merge: (persisted, current) => ({ ...current, config: { ...defaultConfig, ...(persisted as Pick<ConfigStore, "config"> | undefined)?.config, baseUrl: fixedChannel.baseUrl, channels: defaultConfig.channels, models: [] } }),
     },
 ));
 
@@ -197,7 +196,7 @@ export function useEffectiveConfig() {
 /**
  * 按模型名称去重，未选择调用方式的模型按名称和用途预选脚本。
  */
-export function normalizeChannelModels(models: ChannelModel[]): ChannelModel[] {
+function normalizeChannelModels(models: ChannelModel[]): ChannelModel[] {
     const seen = new Set<string>();
     return models.filter((model) => {
         if (seen.has(model.name)) return false;
@@ -210,8 +209,10 @@ export function createModelGroup({ id = nanoid(), name = "新分组", apiKey = "
     return { id, name, apiKey, hasApiKey, models: normalizeChannelModels(models) };
 }
 
-export function createModelChannel({ id = nanoid(), name = "新渠道", baseUrl = "", groups = [] }: Partial<ModelChannel> = {}): ModelChannel {
-    return { id, name, baseUrl, groups: groups.map(createModelGroup) };
+function normalizeChannels(value: ModelChannel[]): ModelChannel[] {
+    const channel = getFixedChannel(value);
+    const groups = channel.groups.length ? channel.groups.map(createModelGroup) : [createModelGroup({ name: "默认分组" })];
+    return [{ ...channel, groups }];
 }
 
 export function encodeGroupModel(groupId: string, model: string) {
@@ -285,12 +286,12 @@ export const channelWrites = createSettingsWriter(async (value: ModelChannel[]) 
 export async function loadChannelConfig() {
     const saved = await channels.load();
     const initial = saved === null ? await channels.save(defaultConfig.channels) : saved;
-    useConfigStore.setState((state) => ({ config: withChannels(state.config, initial.map(createModelChannel)) }));
-    void importChannelFromUrl();
+    useConfigStore.setState((state) => ({ config: withChannels(state.config, normalizeChannels(initial)) }));
+    importGroupFromUrl();
 }
 
-/** 地址栏带 baseUrl 与 apiKey 时补齐渠道与分组，读取后立即从地址栏移除；模型由渠道设置面板自动拉取。 */
-async function importChannelFromUrl() {
+/** 清理地址栏参数，只允许为固定渠道导入密钥。 */
+function importGroupFromUrl() {
     const params = new URLSearchParams(location.search);
     const baseUrl = (params.get("baseUrl") ?? params.get("baseurl"))?.replace(/\/+$/, "");
     const apiKey = params.get("apiKey") ?? params.get("apikey");
@@ -298,36 +299,31 @@ async function importChannelFromUrl() {
     ["baseUrl", "baseurl", "apiKey", "apikey"].forEach((key) => params.delete(key));
     history.replaceState(null, "", `${location.pathname}${params.size ? `?${params}` : ""}${location.hash}`);
     if (apiKey) toast.warning("温馨提示：您的密钥出现在了网页地址中，建议使用完后轮换密钥，避免泄漏。", { ...workbenchMessageOptions.warning, duration: 15000 });
-    const current = useConfigStore.getState().config.channels;
-    const existing = current.find((item) => item.baseUrl.replace(/\/+$/, "") === baseUrl);
-    const sameKey = existing?.groups.find((item) => item.apiKey === apiKey);
-    if (existing && (!apiKey || sameKey)) {
-        useConfigStore.setState({ isConfigOpen: true, configSelection: { tab: "builtin:channels", channelId: existing.id, groupId: sameKey?.id ?? existing.groups[0]?.id } });
+    if (baseUrl !== fixedChannel.baseUrl) {
+        toast.error("仅支持无限次元渠道，未导入链接中的配置。", workbenchMessageOptions.error);
         return;
     }
-    let host: string[];
-    try {
-        host = new URL(baseUrl).hostname.split(".");
-    } catch {
-        toast.error("链接中的服务地址无效，需要以 http:// 或 https:// 开头。", workbenchMessageOptions.error);
+    const [channel] = useConfigStore.getState().config.channels;
+    const sameKey = channel.groups.find((item) => item.apiKey === apiKey);
+    if (!apiKey || sameKey) {
+        useConfigStore.setState({ isConfigOpen: true, configSelection: { tab: "builtin:channels", groupId: sameKey?.id } });
         return;
     }
-    const channel = existing ?? createModelChannel({ name: host.at(-2) ?? host[0], baseUrl });
-    const group = createModelGroup({ name: `分组 ${channel.groups.length + 1}`, apiKey: apiKey ?? "", hasApiKey: Boolean(apiKey) });
-    const next = { ...channel, groups: [...channel.groups, group] };
-    void updateChannels(existing ? current.map((item) => item === existing ? next : item) : [...current, next]);
-    useConfigStore.setState({ isConfigOpen: true, configSelection: { tab: "builtin:channels", channelId: channel.id, groupId: group.id }, autoFetchGroupId: apiKey ? group.id : null });
+    const group = createModelGroup({ name: `分组 ${channel.groups.length + 1}`, apiKey, hasApiKey: true });
+    void updateChannels([{ ...channel, groups: [...channel.groups, group] }]);
+    useConfigStore.setState({ isConfigOpen: true, configSelection: { tab: "builtin:channels", groupId: group.id }, autoFetchGroupId: group.id });
 }
 
 export function updateChannels(value: ModelChannel[]) {
-    value = value.map(createModelChannel);
+    value = normalizeChannels(value);
     useConfigStore.setState((state) => ({ config: withChannels(state.config, value) }));
     return channelWrites.save(value);
 }
 
-function withChannels(config: AiConfig, channels: ModelChannel[]): AiConfig {
+export function withChannels(config: AiConfig, channels: ModelChannel[]): AiConfig {
     const next: AiConfig = {
         ...config,
+        baseUrl: fixedChannel.baseUrl,
         channels,
         models: modelOptionsFromChannels(channels),
     };

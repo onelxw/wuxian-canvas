@@ -60,13 +60,23 @@ export type ModelChannel = {
 
 export type ChannelSnapshot = { channels: ModelChannel[] };
 
+export const fixedChannel = { id: "default", name: "无限次元", baseUrl: "https://api.aiacg.de" } as const;
+
+/** 只读取同一服务的分组，避免把其他渠道的密钥发送到固定地址。 */
+export function getFixedChannel(channels: ModelChannel[]): ModelChannel {
+    const groups = channels
+        .filter((channel) => channel.baseUrl.replace(/\/+$/, "") === fixedChannel.baseUrl)
+        .flatMap((channel) => channel.groups);
+    return { ...fixedChannel, groups };
+}
+
 /** 每笔任务单独加盐，持久记录不需要保存渠道密钥。 */
 export function modelConnectionFingerprint(token: string, channel: ModelChannel, group: ModelGroup) {
     return sha256(new TextEncoder().encode(JSON.stringify([token, channel.id, channel.baseUrl, group.id, group.apiKey])).buffer);
 }
 
 export const channelsSchema = z.array(z.object({
-    id: z.string(), name: z.string(), baseUrl: z.string(),
+    id: z.literal(fixedChannel.id), name: z.literal(fixedChannel.name), baseUrl: z.literal(fixedChannel.baseUrl),
     groups: z.array(z.object({
         id: z.string(), name: z.string(), apiKey: z.string(), hasApiKey: z.boolean().optional(),
         models: z.array(z.object({
@@ -74,4 +84,4 @@ export const channelsSchema = z.array(z.object({
             agentSettings: z.object({ contextWindow: z.number().optional(), reasoningEffort: z.enum(["auto", "low", "medium", "high", "xhigh"]).optional(), autoCompact: z.boolean().optional() }).optional(),
         })),
     })),
-}));
+})).length(1);
