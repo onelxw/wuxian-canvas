@@ -2,7 +2,7 @@ import { create, type StateCreator } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { StorageError } from "@infinite-canvas/shared/storage-data";
 
-import { DEFAULT_PROMPT_SOURCES, createPromptSource, type PromptSource } from "@workbench/services/api/prompt-source-presets";
+import { createPromptSource, type PromptSource } from "@workbench/services/api/prompt-source-presets";
 
 export type PromptSourceSchedule = {
     intervalMinutes: number;
@@ -32,6 +32,10 @@ type PromptSourceStore = {
 type PromptSourceConfig = Pick<PromptSourceStore, "sources" | "schedule">;
 const preferences = createJSONStorage<PromptSourceConfig>(() => localStorage);
 
+function customSources(sources: PromptSource[]) {
+    return sources.filter((source) => !source.builtIn).map(createPromptSource);
+}
+
 const createPromptSourceState: StateCreator<PromptSourceStore, [], [["zustand/persist", PromptSourceConfig]]> = (publish, get, api) => {
     const save = (change: Partial<PromptSourceConfig>) => {
         const { sources, schedule } = get();
@@ -47,7 +51,7 @@ const createPromptSourceState: StateCreator<PromptSourceStore, [], [["zustand/pe
     };
     return persist<PromptSourceStore, [], [], PromptSourceConfig>(
         () => ({
-            sources: DEFAULT_PROMPT_SOURCES,
+            sources: [],
             schedule: defaultSchedule,
             addSource: () => createPromptSource(),
             saveSource: (source) => {
@@ -59,7 +63,7 @@ const createPromptSourceState: StateCreator<PromptSourceStore, [], [["zustand/pe
             removeSource: (id) => save({ sources: get().sources.filter((item) => item.id !== id || item.builtIn) }),
             toggleSource: (id, enabled) => save({ sources: get().sources.map((item) => (item.id === id ? { ...item, enabled } : item)) }),
             updateSchedule: (key, value) => save({ schedule: { ...get().schedule, [key]: value } }),
-            saveConfig: save,
+            saveConfig: ({ sources, schedule }) => save({ sources: customSources(sources), schedule }),
         }),
         {
             name: PROMPT_SOURCE_STORE_KEY,
@@ -68,10 +72,7 @@ const createPromptSourceState: StateCreator<PromptSourceStore, [], [["zustand/pe
             merge: (persisted, current) => {
                 const persistedState = (persisted || {}) as Partial<PromptSourceStore>;
                 const savedSources = Array.isArray(persistedState.sources) ? persistedState.sources : [];
-                const enabledById = new Map(savedSources.map((source) => [source.id, source.enabled]));
-                const builtIn = DEFAULT_PROMPT_SOURCES.map((source) => ({ ...source, enabled: enabledById.get(source.id) ?? source.enabled }));
-                const custom = savedSources.filter((source) => !source.builtIn).map((source) => createPromptSource(source));
-                return { ...current, sources: [...builtIn, ...custom], schedule: { ...defaultSchedule, ...(persistedState.schedule || {}) } };
+                return { ...current, sources: customSources(savedSources), schedule: { ...defaultSchedule, ...(persistedState.schedule || {}) } };
             },
         },
     )(publish, get, api);

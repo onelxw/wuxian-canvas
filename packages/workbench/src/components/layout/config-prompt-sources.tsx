@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { PromptSourceEditorDrawer } from "./prompt-source-editor-drawer";
 import { PromptSourceContentModal } from "./prompt-source-content-modal";
 import { SettingsNetworkSwitch } from "./settings-network-controls";
+import { ListEmpty } from "@workbench/components/ui/list-empty";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { fetchPromptSourceStatuses, refreshAllSources, refreshSource } from "@workbench/services/api/prompts";
 import { PROMPT_SOURCE_INTERVALS, usePromptSourceStore } from "@workbench/stores/use-prompt-source-store";
@@ -114,7 +115,7 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
                         </SelectPrimitive.Content>
                     </Select>
                 </div>
-                <Button type="button" variant="ghost" aria-busy={refreshingAll} aria-disabled={refreshingAll} onClick={() => { if (!refreshingAll) void handleRefreshAll(); }}>
+                <Button type="button" variant="ghost" disabled={!sources.length} aria-busy={refreshingAll} aria-disabled={refreshingAll || !sources.length} onClick={() => { if (!refreshingAll) void handleRefreshAll(); }}>
                     {refreshingAll ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <RefreshCw aria-hidden className="size-4" />}
                     全部立即拉取
                 </Button>
@@ -127,6 +128,7 @@ export function ConfigPromptSources({ signal }: { signal: AbortSignal }) {
             <div className="mb-4 text-xs text-muted-foreground">开启周期后，页面打开期间会按周期自动拉取所有启用的来源。</div>
 
             <div className="space-y-2">
+                {!sources.length && <ListEmpty className="py-8" text="暂无提示词来源，点击「新增来源」添加。" />}
                 {sources.map((source) => {
                     const status = statusQuery.data?.[source.id];
                     const busy = refreshingSources.includes(source);
