@@ -9,6 +9,7 @@ import { MediaPlayer } from "@workbench/components/media-player";
 import { readNodeResource, useNodeRegistryVersion } from "@workbench/lib/canvas/node-registry";
 import { getGroupResourceNodes } from "@workbench/lib/canvas/canvas-resource-references";
 import { addImageReferences } from "@workbench/lib/canvas/media-import";
+import { normalizeMediaFile } from "@workbench/lib/media-source";
 import { getImagePreviewRevision, loadImagePreview, previewUrlFor, subscribeImagePreviews } from "@workbench/services/image-storage";
 import { useThemeStore } from "@workbench/stores/use-theme-store";
 import { CanvasNodeType } from "@infinite-canvas/shared/canvas/schema/canvas";
@@ -54,7 +55,7 @@ export function CanvasNodeReferenceBar({ ctx, onDisconnect }: { ctx: CanvasNodeC
                 </DropdownMenu.Root>
             </div>
             <input ref={fileInput} type="file" hidden multiple accept="image/*" onChange={(event) => {
-                const files = Array.from(event.currentTarget.files ?? []);
+                const files = Array.from(event.currentTarget.files ?? [], normalizeMediaFile);
                 event.currentTarget.value = "";
                 if (!files.length) return;
                 if (files.some((file) => !file.type.startsWith("image/"))) {
