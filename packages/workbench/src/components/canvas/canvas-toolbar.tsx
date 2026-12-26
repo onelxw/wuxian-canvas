@@ -63,7 +63,14 @@ export function CanvasToolbar({ session, view }: { session: CanvasSession; view:
     if (!project) return null;
 
     return (
-        <div ref={rootRef} className="pointer-events-none absolute bottom-5 z-50 flex justify-center" style={{ left: 300, right: 16 }} data-canvas-bottom-toolbar>
+        <div ref={rootRef} className="pointer-events-none absolute bottom-5 z-50 flex justify-center" style={{ left: 300, right: 16 }} data-canvas-bottom-toolbar
+            onKeyDown={(event) => {
+                if (!panel || event.key !== "Escape" || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setToolbarPanel(null);
+                event.currentTarget.querySelector<HTMLElement>(`[data-canvas-action="builtin:${panel}"]`)?.focus({ preventScroll: true });
+            }}>
             <div className="thin-scrollbar pointer-events-auto flex h-14 max-w-full items-center gap-1 overflow-x-auto rounded-xl border px-2 shadow-lg backdrop-blur [&>*]:shrink-0" style={dockStyle}>
                 <CanvasToolbarContent target={{ location: "canvas.toolbar" }} items={[]} showLabels={false} />
             </div>
