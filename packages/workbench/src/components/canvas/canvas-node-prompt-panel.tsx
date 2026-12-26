@@ -133,7 +133,7 @@ export function CanvasNodePromptPanel({ ctx, session, mode, onImageSettingsOpenC
                                 config={config}
                                 fixedRatio={fixedRatio}
                                 placement="topLeft"
-                                buttonClassName="!h-10 !max-w-[170px] !justify-start !rounded-full !px-3"
+                                buttonClassName="!h-10 !max-w-[200px] !justify-start !rounded-full !px-3"
                                 onConfigChange={(key, value) => onConfigChange(node.id, key === "count" ? { count: Number(value) || 1 } : { [key]: value })}
                                 onConfigPatch={(patch) => {
                                     const { count, ...rest } = patch;

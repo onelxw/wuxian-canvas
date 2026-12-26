@@ -23,7 +23,7 @@ type CanvasImageSettingsPopoverProps = {
 
 export function CanvasImageSettingsPopover({ config, onConfigChange, onConfigPatch, onOpenChange, buttonClassName, fixedRatio, placement = "topLeft" }: CanvasImageSettingsPopoverProps) {
     const theme = canvasThemes[useThemeStore((state) => state.theme)];
-    const buttonRef = useRef<HTMLSpanElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
     const [buttonRect, setButtonRect] = useState<DOMRect | null>(null);
@@ -61,17 +61,21 @@ export function CanvasImageSettingsPopover({ config, onConfigChange, onConfigPat
     const panel = open && buttonRect ? <ImageSettingsPortal buttonRect={buttonRect} panelRef={panelRef} placement={placement} theme={theme} config={config} fixedRatio={fixedRatio} onConfigChange={onConfigChange} onConfigPatch={onConfigPatch} /> : null;
 
     return (
-        <>
-            <span ref={buttonRef} className="inline-flex min-w-0">
-                <Button type="button" size="sm" variant="ghost" aria-expanded={open} className={buttonClassName || "h-8 max-w-[180px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => updateOpen(!open)}>
-                    <Settings2 className="size-3.5" />
-                    <span className="truncate">
-                        {imageQualityLabel(quality)} · {imageSizeLabel(activeSize, config.imageScale)}{fixedRatio ? "" : ` · ${count} 张`}
-                    </span>
-                </Button>
-            </span>
+        <span className="inline-flex min-w-0" onKeyDown={(event) => {
+            if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            updateOpen(false);
+            buttonRef.current?.focus({ preventScroll: true });
+        }}>
+            <Button ref={buttonRef} type="button" size="sm" variant="ghost" aria-haspopup="dialog" aria-expanded={open} className={buttonClassName || "h-8 max-w-[180px] justify-start rounded-full px-2.5"} style={{ background: theme.node.fill, color: theme.node.text }} onClick={() => updateOpen(!open)}>
+                <Settings2 className="size-3.5" />
+                <span className="truncate">
+                    {imageQualityLabel(quality)} · {imageSizeLabel(activeSize, config.imageScale)}{fixedRatio ? "" : ` · ${count} 张`}
+                </span>
+            </Button>
             {panel}
-        </>
+        </span>
     );
 }
 
@@ -94,6 +98,10 @@ function ImageSettingsPortal({
     onConfigChange: (key: keyof AiConfig, value: string) => void;
     onConfigPatch?: CanvasImageSettingsPopoverProps["onConfigPatch"];
 }) {
+    useEffect(() => {
+        panelRef.current?.focus({ preventScroll: true });
+    }, [panelRef]);
+
     const width = Math.min(520, window.innerWidth - 24);
     const gap = 8;
     const margin = 12;
@@ -118,6 +126,10 @@ function ImageSettingsPortal({
     return createPortal(
         <div
             ref={panelRef}
+            role="dialog"
+            aria-label="图片生成参数"
+            tabIndex={-1}
+            className="outline-none"
             data-canvas-no-zoom
             data-canvas-shortcuts-ignore
             style={style}
