@@ -252,7 +252,7 @@ export function OptionHighlightItem({
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
     return (
         <div
-            aria-hidden="true"
+            aria-hidden={props.role ? undefined : true}
             className={cn("relative overflow-hidden rounded-md bg-foreground/[0.065]", className)}
             {...props}
         >
