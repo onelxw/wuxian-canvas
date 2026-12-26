@@ -30,7 +30,7 @@ import { useAssetStore } from "@workbench/stores/use-asset-store";
 import { getDataUrlByteSize } from "@workbench/lib/image-utils";
 import { fitNodeSize } from "@workbench/lib/canvas/canvas-node-size";
 import { audioMetadata, buildAudioGenerationMetadata, buildImageGenerationMetadata, createCanvasNode, imageMetadata, videoMetadata } from "@workbench/lib/canvas/canvas-node-factory";
-import { buildGenerationConfig, generationReferences, getGenerationCount, hasResumableVideoTask, isGenerationCanceled, isStandaloneImportedImage, resetWebVideoSubmission, resolveMetadataReferences } from "@workbench/lib/canvas/canvas-generation-helpers";
+import { buildGenerationConfig, generationReferences, getGenerationCount, hasResumableVideoTask, isGenerationCanceled, isStandaloneImportedImage, resetWebVideoSubmission, resolveMetadataReferences, resolveNodeImageScale } from "@workbench/lib/canvas/canvas-generation-helpers";
 import { buildNodeGenerationContext, buildNodeResponseMessages } from "@workbench/components/canvas/canvas-node-generation";
 import type { CanvasNodeGenerationMode } from "@workbench/components/canvas/canvas-node-prompt-panel";
 import type { ReferenceVideo, ReferenceAudio } from "@workbench/types/media";
@@ -376,8 +376,9 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                 if (!scene) throw new PluginError("PLUGIN_OPERATION_FAILED");
                 const fullPrompt = (builtinPanel.promptPrefix || "") + scene;
                 const fixedRatio = builtinPanel.imageAspectRatio;
-                const scale = inferMediaScale(generationConfig.size);
-                const imageConfig = fixedRatio ? { ...generationConfig, size: computeMediaSize(scale === "auto" ? "2k" : scale, fixedRatio) } : generationConfig;
+                const scale = inferMediaScale(generationConfig.size, generationConfig.imageScale);
+                const resolvedScale = scale === "auto" ? "2k" : scale;
+                const imageConfig = fixedRatio ? { ...generationConfig, size: computeMediaSize(resolvedScale, fixedRatio), imageScale: resolvedScale } : generationConfig;
                 const context = buildNodeGenerationContext(nodeId, nodesRef.current, connectionsRef.current, fullPrompt, commandContext.scope);
                 setRunningNodeId(nodeId);
                 const controller = startGenerationRequest(nodeId, nodeId, nodeId, new AbortController(), context.signal);
@@ -695,6 +696,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                           model: savedImageMetadata.model || effectiveConfig.imageModel || effectiveConfig.model,
                           quality: savedImageMetadata.quality || effectiveConfig.quality,
                           size: savedImageMetadata.size || effectiveConfig.size,
+                          imageScale: resolveNodeImageScale(savedImageMetadata, effectiveConfig.imageScale),
                           background: savedImageMetadata.background ?? effectiveConfig.background,
                           count: "1",
                       }
@@ -785,6 +787,7 @@ export function useNodeGeneration(session: CanvasSession, { setDialogNodeId, cap
                               imageEditMode: savedImageEditMode,
                               model: generationConfig.model,
                               size: generationConfig.size,
+                              imageScale: inferMediaScale(generationConfig.size || "auto", generationConfig.imageScale),
                               quality: generationConfig.quality,
                               ...(generationConfig.background ? { background: generationConfig.background } : {}),
                               count: savedImageMetadata?.count || 1,
