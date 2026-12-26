@@ -90,7 +90,8 @@ git status
 | [`a8196f1`](https://github.com/basketikun/infinite-canvas/commit/a8196f1dec27ceb7068e740c91f13da591badcda)、[`beb7c25`](https://github.com/basketikun/infinite-canvas/commit/beb7c256ee1ea86dacb11ef1a1484e5c5b2efdb9) | 逐项配置生成默认值，分辨率可搭配自动比例。复用记录保留当前模型和并发发送机制。报错复制仅取诊断摘要，排除提示词、素材地址和原始请求。补充图片参数键盘关闭与焦点恢复。 |
 | [`f250884`](https://github.com/basketikun/infinite-canvas/commit/f250884a2a925e8581a250f58a19a00bf6563ee1) | 固定使用上游关闭缩略图时的行为，无开关。已有预览继续读取，缺失时显示原图，保留内嵌原图优先和受限同源代理。 |
 | [`d939450`](https://github.com/basketikun/infinite-canvas/commit/d9394509c07984443a1d09faab726942d3bb13fa) | 适配首页、列表和创作页宽度，保留精简首页与无限次元品牌，修正窄屏创作记录按钮遮挡标题。 |
+| [`e45ee61`](https://github.com/basketikun/infinite-canvas/commit/e45ee6196fffe97f0f577106d7ae825a2a4570b8)、[`ed3faf8`](https://github.com/basketikun/infinite-canvas/commit/ed3faf8ba8ea63830cccc5affd0713cfaa468a97) | 合入工作台交互动效、骨架屏、细滚动条和画布工具栏多选中项高亮修复。适配固定渠道、精简首页与参考图菜单，跳过已移除的版本弹窗。补充窄屏快捷键换行和工具栏浮层的 Esc 关闭与焦点恢复。 |
 
-本轮按功能选取了 [`63f6c59` 到 `d939450` 的更新](https://github.com/basketikun/infinite-canvas/compare/63f6c59...d939450)，保留固定渠道、插件源、主题、提示词来源和 Docker 部署方式。未引入赞助内容、版本化渠道地址处理、全站动效或上游发版提交。
+本轮按功能选取了 [`63f6c59` 到 `d939450` 的更新](https://github.com/basketikun/infinite-canvas/compare/63f6c59...d939450)，保留固定渠道、插件源、主题、提示词来源和 Docker 部署方式。未引入赞助内容、版本化渠道地址处理或上游发版提交。
 
 上游提交没有整体并入 Git 祖先链，按共同祖先比较时仍会列出已选取的提交。后续可先用 `git log --oneline d939450..upstream/main` 查看新增更新，再对照上表复查遗漏和冲突。
