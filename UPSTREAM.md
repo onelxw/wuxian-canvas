@@ -82,3 +82,15 @@ git status
 | 已纳入的上游提交 | 本仓库处理 |
 | --- | --- |
 | [`63f6c59`](https://github.com/basketikun/infinite-canvas/commit/63f6c597911a18954ea7ae26aa0b56dea27fbfce) | 首次导入，保留上游历史，在此基础上完成首批 6 项改动。 |
+| [`6d66ac5`](https://github.com/basketikun/infinite-canvas/commit/6d66ac56677b3a98d94338490cd83bf3bb0d9053)、[`136f301`](https://github.com/basketikun/infinite-canvas/commit/136f3016c23799bcb5de717081edee28ef092953) | 同一路径的任务文件读写排队，补充本地任务变更通知、恢复与多图回填。 |
+| [`69576e4`](https://github.com/basketikun/infinite-canvas/commit/69576e4e09085547226b417ac3e7df56b6ef3129)、[`fecfd26`](https://github.com/basketikun/infinite-canvas/commit/fecfd26eb8a783e5aaa43208a7979e70202a757c) | 转换 Seedance 工作区素材地址，修复局域网 HTTP 环境下的画布启动。 |
+| [`784eb83`](https://github.com/basketikun/infinite-canvas/commit/784eb83a060ecef100be58ca63c97bf6406ea6d5)、[`37e86f6`](https://github.com/basketikun/infinite-canvas/commit/37e86f601353a8769caf57a3e149be2529d22b03) | 生成和重试跟随画布项目，保留参考图菜单及节点面板的实时更新。 |
+| [`f4e2632`](https://github.com/basketikun/infinite-canvas/commit/f4e263234677c9c0fab14ef239b53f1640162406) | 区分重试、普通生成与编辑参考图，使用已有的 `mime` 补全文件类型，同时覆盖二开的参考图上传和自动连线。 |
+| [`e695541`](https://github.com/basketikun/infinite-canvas/commit/e6955416410de8c51936c1a0225c57ba2010b9e2)、[`dad3005`](https://github.com/basketikun/infinite-canvas/commit/dad3005bdb9bf95a5c316bc63db41dc61685247a)、[`4e7cc7b`](https://github.com/basketikun/infinite-canvas/commit/4e7cc7b6fa48e761f0fa93fbba5672964ed549e2) | 复用画布索引，合入批量操作、拖放归组、吸附和辅助线，保留现有的参考图交互。 |
+| [`a8196f1`](https://github.com/basketikun/infinite-canvas/commit/a8196f1dec27ceb7068e740c91f13da591badcda)、[`beb7c25`](https://github.com/basketikun/infinite-canvas/commit/beb7c256ee1ea86dacb11ef1a1484e5c5b2efdb9) | 逐项配置生成默认值，分辨率可搭配自动比例。复用记录保留当前模型和并发发送机制。报错复制仅取诊断摘要，排除提示词、素材地址和原始请求。补充图片参数键盘关闭与焦点恢复。 |
+| [`f250884`](https://github.com/basketikun/infinite-canvas/commit/f250884a2a925e8581a250f58a19a00bf6563ee1) | 固定使用上游关闭缩略图时的行为，无开关。已有预览继续读取，缺失时显示原图，保留内嵌原图优先和受限同源代理。 |
+| [`d939450`](https://github.com/basketikun/infinite-canvas/commit/d9394509c07984443a1d09faab726942d3bb13fa) | 适配首页、列表和创作页宽度，保留精简首页与无限次元品牌，修正窄屏创作记录按钮遮挡标题。 |
+
+本轮按功能选取了 [`63f6c59` 到 `d939450` 的更新](https://github.com/basketikun/infinite-canvas/compare/63f6c59...d939450)，保留固定渠道、插件源、主题、提示词来源和 Docker 部署方式。未引入赞助内容、版本化渠道地址处理、全站动效或上游发版提交。
+
+上游提交没有整体并入 Git 祖先链，按共同祖先比较时仍会列出已选取的提交。后续可先用 `git log --oneline d939450..upstream/main` 查看新增更新，再对照上表复查遗漏和冲突。
