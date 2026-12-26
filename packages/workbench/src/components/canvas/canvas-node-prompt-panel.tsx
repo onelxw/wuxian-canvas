@@ -23,7 +23,7 @@ import type { CanvasNodeContext, CanvasPluginHost, ReadonlyCanvasNode } from "@i
 import { canvasApply, nodeGenerate, nodeStop } from "@infinite-canvas/plugin-sdk/builtin";
 import { executeCommand } from "@workbench/lib/plugins/commands";
 import { workspaceBinding } from "@workbench/lib/plugins/registry";
-import { getPluginErrorMessage } from "@infinite-canvas/shared/plugins";
+import { getCommandErrorMessage } from "@workbench/lib/error-debug";
 import { buildNodeMentionReferences } from "@workbench/lib/canvas/canvas-resource-references";
 import { applyNodeConfigPatch } from "@workbench/lib/canvas/canvas-node-factory";
 import { isStandaloneImportedImage, resolveNodeImageScale } from "@workbench/lib/canvas/canvas-generation-helpers";
@@ -58,7 +58,7 @@ export function CanvasNodePromptPanel({ ctx, session, mode, onImageSettingsOpenC
     const canUseReferences = mentionReferences.some((reference) => reference.nodeId !== node.id && (mode === "audio" ? reference.kind === "text" : mode !== "text" || reference.kind === "text" || reference.kind === "image"));
     const [prompt, setPrompt] = useState(node.metadata?.composerContent ?? node.metadata?.prompt ?? "");
     const [expanded, setExpanded] = useState(false);
-    const report = (error: unknown) => { if (!ctx.scope.signal.aborted) void toast.error(getPluginErrorMessage(error), workbenchMessageOptions.error); };
+    const report = (error: unknown) => { if (!ctx.scope.signal.aborted) void toast.error(getCommandErrorMessage(error), workbenchMessageOptions.error); };
     const onConfigChange = (nodeId: string, patch: Partial<CanvasNodeData["metadata"]>) => {
         const current = ctx.getNode(nodeId);
         if (!current) return;
@@ -88,7 +88,9 @@ export function CanvasNodePromptPanel({ ctx, session, mode, onImageSettingsOpenC
         // 生成绑定画布会话。面板收起只取消选中，不能中断已经提交并计费的请求。
         const scope = Object.freeze({ ...workspaceBinding, kind: "project" as const, projectId: session.projectId, signal: session.signal });
         void executeCommand(nodeGenerate, { nodeId: node.id, mode, prompt: text }, { scope }).catch((error) => {
-            if (!isNodeGenerationStopped(error)) report(error);
+            if (!session.signal.aborted && !isNodeGenerationStopped(error)) {
+                void toast.error(getCommandErrorMessage(error), workbenchMessageOptions.error);
+            }
         });
     };
 
