@@ -78,9 +78,9 @@ export default function HomePage() {
         else toast.warning("首页只能使用文本或图片资产。", workbenchMessageOptions.warning);
     };
 
-    return <main className="h-full overflow-y-auto bg-background bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.16)_1px,transparent_1px)] text-foreground">
-        <div className="mx-auto w-full max-w-6xl px-6 pb-16 pt-12 sm:pt-16">
-            <header className="text-center">
+    return <main className="h-full overflow-y-auto overflow-x-hidden bg-background bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(rgba(245,245,244,.16)_1px,transparent_1px)] text-foreground">
+        <div className="w-full px-4 pb-16 pt-10 sm:px-6 sm:pt-14 md:px-8 xl:px-10">
+            <header className="mx-auto w-full max-w-5xl text-center">
                 <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-[38px]">
                     {greeting()}，今天想要<span className="text-primary">创作</span>什么？
                 </h1>
@@ -134,8 +134,8 @@ export default function HomePage() {
                             <Button type="button" size="sm" onClick={() => navigate("/canvas?mode=new")}><Plus className="size-4" />新建画布</Button>
                         </div>
                     </div>
-                    {!hydrated ? <p className="py-10 text-center text-sm text-muted-foreground">正在读取画布…</p> : projects.length ? <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                        {projects.slice(0, 3).map((project) => <CanvasProjectCard key={project.id} project={project} />)}
+                    {!hydrated ? <p className="py-10 text-center text-sm text-muted-foreground">正在读取画布…</p> : projects.length ? <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4">
+                        {projects.slice(0, 6).map((project) => <CanvasProjectCard key={project.id} project={project} />)}
                     </div> : <div className="mt-5 flex flex-col items-center gap-3 rounded-xl border border-dashed border-border py-10 text-center">
                         <p className="text-sm text-muted-foreground">还没有画布</p>
                         <Button type="button" size="sm" onClick={() => navigate("/canvas?mode=new")}><Plus className="size-4" />新建画布</Button>

@@ -51,8 +51,8 @@ export default function CreateHistoryPage() {
         }
     };
 
-    return <main className="h-full overflow-y-auto bg-background text-foreground">
-        <div className="mx-auto w-full max-w-6xl px-6 py-10">
+    return <main className="h-full overflow-y-auto overflow-x-hidden bg-background text-foreground">
+        <div className="w-full px-4 py-8 sm:px-6 md:px-8 xl:px-10 lg:py-10">
             <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-6">
                 <div>
                     <p className="text-xs text-muted-foreground">创作</p>
@@ -65,7 +65,7 @@ export default function CreateHistoryPage() {
                     <Button type="button" size="sm" onClick={() => navigate("/")}><Plus className="size-4" />新建对话</Button>
                 </div>
             </header>
-            {hydrated && sessions.length ? <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {hydrated && sessions.length ? <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4">
                 {sessions.map((session) => <SessionCard key={session.id} session={session} selected={selectedIds.includes(session.id)} onToggle={toggleSelected} onRename={rename} onDelete={(item) => setDeleteIds([item.id])} />)}
             </div> : hydrated ? <div className="mt-6 rounded-xl border border-dashed border-border px-6 py-16 text-center text-sm text-muted-foreground">还没有创作对话</div> : null}
         </div>
