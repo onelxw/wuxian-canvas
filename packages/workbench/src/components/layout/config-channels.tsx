@@ -1,9 +1,12 @@
 import { Button } from "@infinite-canvas/plugin-sdk/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@infinite-canvas/plugin-sdk/ui/select";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { ModelChannel } from "@infinite-canvas/shared/channels";
 import { createModelGroup, updateChannels, useConfigStore } from "@workbench/stores/use-config-store";
+import { FadeContent, MOTION_TAB_SPRING } from "@workbench/components/ui/react-bits";
 import { workbenchMessageOptions } from "@workbench/components/ui/sonner";
 import { ChannelEditorPanel } from "./channel-editor-panel";
 import { ChannelRemoveConfirmation } from "./channel-remove-confirmation";
@@ -13,6 +16,7 @@ import "./config-network.css";
 export function ConfigChannels({ signal }: { signal: AbortSignal }) {
     const channel = useConfigStore((state) => state.config.channels[0]);
     const requestedGroupId = useConfigStore((state) => state.configSelection.groupId);
+    const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
     const group = channel.groups.find((item) => item.id === requestedGroupId) ?? channel.groups[0];
     const updateChannel = (next: ModelChannel) => {
         if (signal.aborted) return;
@@ -61,16 +65,25 @@ export function ConfigChannels({ signal }: { signal: AbortSignal }) {
         <div className="flex min-h-0 flex-1">
             <div data-channel-navigation className="settings-network generation-workspace-controls hidden w-40 shrink-0 flex-col border-r border-(--channel-line) lg:flex">
                 <div className="flex h-14 shrink-0 items-center justify-between px-4"><h2 className="m-0 text-sm font-semibold">Key 分组</h2><Button type="button" variant="ghost" size="xs" className="w-6 px-0!" aria-label="新增分组" title="新增分组" onClick={addGroup}><Plus aria-hidden className="size-4" /></Button></div>
-                <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-2 pb-3">
-                    {channel.groups.map((item) => <div key={item.id} className={styles.channelOption} data-active={group.id === item.id}>
-                        <button type="button" className={`${styles.channelName} cursor-pointer py-2 text-left text-sm`} aria-current={group.id === item.id} title={item.name} onClick={() => chooseGroup(item.id)}>{item.name}</button>
-                        <RemoveGroupButton compact name={item.name} onConfirm={() => deleteGroup(item.id)} />
-                    </div>)}
-                </div>
+                <LayoutGroup id="config-groups">
+                    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-2 pb-3" onMouseLeave={() => setHoveredGroupId(null)}>
+                        {channel.groups.map((item) => {
+                            const active = group.id === item.id;
+                            return <div key={item.id} className={styles.channelOption} data-active={active} onMouseEnter={() => setHoveredGroupId(item.id)}>
+                                <AnimatePresence>
+                                    {hoveredGroupId === item.id && !active ? <motion.span layoutId="config-group-hover" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ layout: MOTION_TAB_SPRING, opacity: { duration: 0.14 } }} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg bg-foreground/[0.04]" /> : null}
+                                </AnimatePresence>
+                                {active ? <motion.span layoutId="config-group-active" transition={MOTION_TAB_SPRING} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg bg-(--settings-hover)" /> : null}
+                                <button type="button" className={`${styles.channelName} relative cursor-pointer py-2 text-left text-sm`} aria-current={active} title={item.name} onClick={() => chooseGroup(item.id)}>{item.name}</button>
+                                <RemoveGroupButton compact name={item.name} onConfirm={() => deleteGroup(item.id)} />
+                            </div>;
+                        })}
+                    </div>
+                </LayoutGroup>
             </div>
-            <div className="min-h-0 min-w-0 flex-1">
-                <ChannelEditorPanel key={group.id} channel={channel} groupId={group.id} onChange={updateChannel} />
-            </div>
+            <FadeContent key={group.id} y={5} duration={0.18} className="min-h-0 min-w-0 flex-1">
+                <ChannelEditorPanel channel={channel} groupId={group.id} onChange={updateChannel} />
+            </FadeContent>
         </div>
     </div>;
 }
