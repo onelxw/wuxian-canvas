@@ -43,6 +43,8 @@
 
 ## 查看尚未合入的上游更新
 
+先查[上游同步记录](#上游同步记录)中最近一次核对到的上游提交。选择性合入会在本仓库生成新的提交号，直接比较两个主分支会重复列出已处理的改动。
+
 在仓库根目录运行 `git remote -v`。本仓库用 `origin` 指向 `onelxw/wuxian-canvas`，用 `upstream` 指向原项目。在新电脑上克隆本仓库后，如果没有 `upstream`，执行一次以下命令。
 
 ```bash
@@ -59,11 +61,11 @@ git log --oneline origin/main..upstream/main
 git diff --stat origin/main...upstream/main
 ```
 
-`merge-base` 输出共同祖先。若 `git log` 没有输出，说明当前上游主分支的提交都已包含在本仓库主分支里。要单独查看本仓库从共同祖先起改了哪些文件，执行 `git diff --stat upstream/main...origin/main`。
+`merge-base` 输出共同祖先。要单独查看本仓库从共同祖先起改了哪些文件，执行 `git diff --stat upstream/main...origin/main`。
 
 ## 在独立分支同步
 
-有待合入的提交时，先用 `git status` 确认本地工作已保存，再从最新的 `origin/main` 建分支。示例中的 `sync/upstream-01` 每次换一个新名字。
+有待合入的提交时，先用 `git status` 确认本地工作已保存，再从最新的 `origin/main` 建分支。示例中的 `sync/upstream-01` 每次换一个新名字。选择性合入时只执行建分支命令，再按功能移植目标改动。整合上游全部历史时才执行下面的 `git merge`。
 
 ```bash
 git switch --no-track -c sync/upstream-01 origin/main
@@ -75,23 +77,36 @@ git status
 
 1. 运行 `git rev-parse upstream/main`，把本次引入的完整提交号和冲突处理摘要记入下表，再执行 `git add UPSTREAM.md`。
 2. 按[待测试清单](apps/docs/content/docs/progress/pending-test.mdx)检查渠道、模型协议、首页、主题、提示词来源、参考图、插件源、创作对话并发生成和原图保存下载。涉及调用脚本时，运行 `pnpm --dir packages/workbench exec node --import tsx --test tests/call-scripts.test.ts`。
-3. 用 `git diff --cached --stat` 核对后，执行 `git commit` 和 `git push -u origin HEAD`。在 **onelxw/wuxian-canvas** 创建目标为 `main` 的 PR，说明变更、验证结果与风险，确认后使用 **Create a merge commit** 合并。这样下一次比较能识别已经合入的上游提交。
+3. 用 `git diff --cached --stat` 核对后，执行 `git commit` 和 `git push -u origin HEAD`。在 **onelxw/wuxian-canvas** 创建目标为 `main` 的 PR，说明变更、验证结果与风险，确认后使用 **Create a merge commit** 合并。只有把上游提交保留在 Git 历史中，下次比较才能直接识别这些提交。
 
 ## 上游同步记录
 
-| 已纳入的上游提交 | 本仓库处理 |
-| --- | --- |
-| [`63f6c59`](https://github.com/basketikun/infinite-canvas/commit/63f6c597911a18954ea7ae26aa0b56dea27fbfce) | 首次导入，保留上游历史，在此基础上完成首批 6 项改动。 |
-| [`6d66ac5`](https://github.com/basketikun/infinite-canvas/commit/6d66ac56677b3a98d94338490cd83bf3bb0d9053)、[`136f301`](https://github.com/basketikun/infinite-canvas/commit/136f3016c23799bcb5de717081edee28ef092953) | 同一路径的任务文件读写排队，补充本地任务变更通知、恢复与多图回填。 |
-| [`69576e4`](https://github.com/basketikun/infinite-canvas/commit/69576e4e09085547226b417ac3e7df56b6ef3129)、[`fecfd26`](https://github.com/basketikun/infinite-canvas/commit/fecfd26eb8a783e5aaa43208a7979e70202a757c) | 转换 Seedance 工作区素材地址，修复局域网 HTTP 环境下的画布启动。 |
-| [`784eb83`](https://github.com/basketikun/infinite-canvas/commit/784eb83a060ecef100be58ca63c97bf6406ea6d5)、[`37e86f6`](https://github.com/basketikun/infinite-canvas/commit/37e86f601353a8769caf57a3e149be2529d22b03) | 生成和重试跟随画布项目，保留参考图菜单及节点面板的实时更新。 |
-| [`f4e2632`](https://github.com/basketikun/infinite-canvas/commit/f4e263234677c9c0fab14ef239b53f1640162406) | 区分重试、普通生成与编辑参考图，使用已有的 `mime` 补全文件类型，同时覆盖二开的参考图上传和自动连线。 |
-| [`e695541`](https://github.com/basketikun/infinite-canvas/commit/e6955416410de8c51936c1a0225c57ba2010b9e2)、[`dad3005`](https://github.com/basketikun/infinite-canvas/commit/dad3005bdb9bf95a5c316bc63db41dc61685247a)、[`4e7cc7b`](https://github.com/basketikun/infinite-canvas/commit/4e7cc7b6fa48e761f0fa93fbba5672964ed549e2) | 复用画布索引，合入批量操作、拖放归组、吸附和辅助线，保留现有的参考图交互。 |
-| [`a8196f1`](https://github.com/basketikun/infinite-canvas/commit/a8196f1dec27ceb7068e740c91f13da591badcda)、[`beb7c25`](https://github.com/basketikun/infinite-canvas/commit/beb7c256ee1ea86dacb11ef1a1484e5c5b2efdb9) | 逐项配置生成默认值，分辨率可搭配自动比例。复用记录保留当前模型和并发发送机制。报错复制仅取诊断摘要，排除提示词、素材地址和原始请求。补充图片参数键盘关闭与焦点恢复。 |
-| [`f250884`](https://github.com/basketikun/infinite-canvas/commit/f250884a2a925e8581a250f58a19a00bf6563ee1) | 固定使用上游关闭缩略图时的行为，无开关。已有预览继续读取，缺失时显示原图，保留内嵌原图优先和受限同源代理。 |
-| [`d939450`](https://github.com/basketikun/infinite-canvas/commit/d9394509c07984443a1d09faab726942d3bb13fa) | 适配首页、列表和创作页宽度，保留精简首页与无限次元品牌，修正窄屏创作记录按钮遮挡标题。 |
-| [`e45ee61`](https://github.com/basketikun/infinite-canvas/commit/e45ee6196fffe97f0f577106d7ae825a2a4570b8)、[`ed3faf8`](https://github.com/basketikun/infinite-canvas/commit/ed3faf8ba8ea63830cccc5affd0713cfaa468a97) | 合入工作台交互动效、骨架屏、细滚动条和画布工具栏多选中项高亮修复。适配固定渠道、精简首页与参考图菜单，跳过已移除的版本弹窗。补充窄屏快捷键换行和工具栏浮层的 Esc 关闭与焦点恢复。 |
+首次导入保留了上游 [`63f6c59`](https://github.com/basketikun/infinite-canvas/commit/63f6c597911a18954ea7ae26aa0b56dea27fbfce) 及之前的历史，在此基础上完成首批 6 项二开改动。
 
-本轮按功能选取了 [`63f6c59` 到 `d939450` 的更新](https://github.com/basketikun/infinite-canvas/compare/63f6c59...d939450)，保留固定渠道、插件源、主题、提示词来源和 Docker 部署方式。未引入赞助内容、版本化渠道地址处理或上游发版提交。
+### 上游 v1.1.0 部分合入及发版后更新
 
-上游提交没有整体并入 Git 祖先链，按共同祖先比较时仍会列出已选取的提交。后续可先用 `git log --oneline d939450..upstream/main` 查看新增更新，再对照上表复查遗漏和冲突。
+本轮核对了上游 [`63f6c59..d939450`](https://github.com/basketikun/infinite-canvas/compare/63f6c59...d939450)，从 [`v1.1.0`（`8f53e36`）](https://github.com/basketikun/infinite-canvas/commit/8f53e3604398534558bf799d9eeb67c7b6e80e0e) 范围内的 14 个提交和发版后的 2 个提交中选取改动。本仓库 [`31eb4a5..4975045` 共 26 个提交](https://github.com/onelxw/wuxian-canvas/compare/31eb4a5...4975045)，包含下表的 24 个实现提交和两次文档更新 `8317295`、`4975045`。本轮未升版，`VERSION` 仍为 `v1.0.0`。
+
+- **保留的二开功能**包括无限次元固定渠道与 Key 分组、专用插件源、品牌和主题、精简首页、自定义提示词来源、参考图上传与资产库选择、间隔 2 秒并发发送、原图下载代理和 Docker 部署方式。
+- **未合入的内容**包括赞助信息、渠道地址版本前缀处理（`2cc77b0`）、上游发版和 CLI 升版。缩略图生成保持关闭，无偏好开关。未恢复已移除的版本弹窗。
+- **下次同步**先用 `git fetch --no-tags upstream main` 和 `git log --oneline d939450..upstream/main` 查看新增提交。复查更早的改动时按下表核对，验收场景见[待测试清单](apps/docs/content/docs/progress/pending-test.mdx)。
+
+#### v1.1.0 范围内的功能与修复
+
+| 上游提交 | 本仓库提交 | 合入内容与处理 |
+| --- | --- | --- |
+| [`6d66ac5`](https://github.com/basketikun/infinite-canvas/commit/6d66ac56677b3a98d94338490cd83bf3bb0d9053)、[`136f301`](https://github.com/basketikun/infinite-canvas/commit/136f3016c23799bcb5de717081edee28ef092953) | `917f078`、`2b87e51` | 同一路径的任务文件读写排队，修复 Windows 并发写入失败。补充本地任务变更通知、恢复与多图结果回填。 |
+| [`69576e4`](https://github.com/basketikun/infinite-canvas/commit/69576e4e09085547226b417ac3e7df56b6ef3129)、[`fecfd26`](https://github.com/basketikun/infinite-canvas/commit/fecfd26eb8a783e5aaa43208a7979e70202a757c) | `437513a`、`ae5a4d8` | 转换 Seedance 工作区素材地址，修复局域网 HTTP 环境下的画布启动。 |
+| [`784eb83`](https://github.com/basketikun/infinite-canvas/commit/784eb83a060ecef100be58ca63c97bf6406ea6d5)、[`37e86f6`](https://github.com/basketikun/infinite-canvas/commit/37e86f601353a8769caf57a3e149be2529d22b03) | `65e1f99`、`95c69fc` | 收起面板或切换节点后生成和重试仍跟随发起项目，保留参考图菜单及节点面板的实时更新。 |
+| [`f4e2632`](https://github.com/basketikun/infinite-canvas/commit/f4e263234677c9c0fab14ef239b53f1640162406) | `1db4c20` | 隔离普通生成、重试与编辑的参考图，按扩展名补全缺失的媒体类型，覆盖二开的参考图上传和自动连线。 |
+| [`e695541`](https://github.com/basketikun/infinite-canvas/commit/e6955416410de8c51936c1a0225c57ba2010b9e2)、[`dad3005`](https://github.com/basketikun/infinite-canvas/commit/dad3005bdb9bf95a5c316bc63db41dc61685247a)、[`4e7cc7b`](https://github.com/basketikun/infinite-canvas/commit/4e7cc7b6fa48e761f0fa93fbba5672964ed549e2) | `bfd2650`、`210b05e`、`dc6d429` | 复用画布索引，优化批量操作、引用查询和拖放归组。拖动时显示对齐参考线并吸附，按住 Alt 临时关闭。 |
+| [`a8196f1`](https://github.com/basketikun/infinite-canvas/commit/a8196f1dec27ceb7068e740c91f13da591badcda) | `5808d54` | 支持逐项配置生成参数默认值，应用到创作页和新建节点。 |
+| [`f250884`](https://github.com/basketikun/infinite-canvas/commit/f250884a2a925e8581a250f58a19a00bf6563ee1) | `22a1dba` | 新图直接显示原图，不生成或补建缩略图。已有预览继续读取，缺失时显示原图，保留内嵌原图优先和受限同源代理。 |
+| [`e45ee61`](https://github.com/basketikun/infinite-canvas/commit/e45ee6196fffe97f0f577106d7ae825a2a4570b8)、[`ed3faf8`](https://github.com/basketikun/infinite-canvas/commit/ed3faf8ba8ea63830cccc5affd0713cfaa468a97) | `96e0e33`、`1b19d4d`、`6516cef`、`5b0cc28`、`87955aa`、`09cc31f` | 合入工作台交互动效、骨架屏、细滚动条及画布工具栏多个按钮同时高亮的修复。补充窄屏快捷键换行、工具栏浮层 Esc 关闭与焦点恢复。 |
+
+#### v1.1.0 发版后选取的更新
+
+| 上游提交 | 本仓库提交 | 合入内容与处理 |
+| --- | --- | --- |
+| [`beb7c25`](https://github.com/basketikun/infinite-canvas/commit/beb7c256ee1ea86dacb11ef1a1484e5c5b2efdb9) | `27902ce`、`e1fc545`、`c7afeef`、`0661068` | 图片 1K / 2K / 4K 可组合自动比例，复用创作记录时回填参数并保留当前模型。保留模型原始错误说明，复制诊断摘要时排除提示词、素材地址、密钥和原始请求。补充图片参数键盘关闭与焦点恢复。 |
+| [`d939450`](https://github.com/basketikun/infinite-canvas/commit/d9394509c07984443a1d09faab726942d3bb13fa) | `ddead7a`、`c67f438` | 适配首页、列表和创作页的宽屏布局，保留精简首页和无限次元品牌。修复窄屏标题遮挡，短屏可滚动到创作输入框。 |

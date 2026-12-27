@@ -37,6 +37,7 @@
 
 ## 项目进度
 
+- [无限次元二开与上游同步记录](https://github.com/onelxw/wuxian-canvas/blob/main/UPSTREAM.md#上游同步记录)
 - [更新日志](/docs/progress/changelog)
 - [待测试](/docs/progress/pending-test)
 - [TODO](/docs/progress/todo)

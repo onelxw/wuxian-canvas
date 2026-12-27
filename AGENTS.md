@@ -76,6 +76,7 @@
 
 - README 保持简洁，只放项目介绍、核心功能、快速开始和文档入口。
 - `apps/docs/index.md` 放给 AI 使用的文档索引，不要再放到 `apps/docs/content/docs/` 内容目录里。
+- 检查或合并上游更新时，先读 [UPSTREAM.md 的上游同步记录](UPSTREAM.md#上游同步记录)。选择性合入的提交仍会出现在分支差异中，按记录中的上游提交、对应本仓库提交和二开取舍核对。
 - 详细功能介绍写到 `apps/docs/content/docs/overview/features.mdx`。
 - 后续待办写到 `apps/docs/content/docs/progress/todo.mdx`。
 - 已实现但还需要用户测试确认的事项写到 `apps/docs/content/docs/progress/pending-test.mdx`。
