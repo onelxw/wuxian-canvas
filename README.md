@@ -43,7 +43,7 @@ pnpm dev:web
 
 ## Docker 部署
 
-在仓库根目录运行 `docker compose up -d --build`，即可使用当前源码构建并启动 Web 版。默认访问地址为 [http://localhost:3020](http://localhost:3020)。后续先运行 `git pull --ff-only origin main`，再执行同一条部署命令。详见 [Docker 部署说明](apps/docs/content/docs/overview/docker.mdx)。
+在仓库根目录运行 `docker compose up -d --build`，即可使用当前源码构建并启动 Web 版。默认访问地址为 [http://localhost:3022](http://localhost:3022)。后续先运行 `git pull --ff-only origin main`，再执行同一条部署命令。详见 [Docker 部署说明](apps/docs/content/docs/overview/docker.mdx)。
 
 ## 文档与致谢
 

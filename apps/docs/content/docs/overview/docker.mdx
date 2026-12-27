@@ -20,9 +20,11 @@ docker compose up -d --build
 docker compose ps
 ```
 
-宿主机的 `3020` 端口映射到容器内的 `3000` 端口。可在宿主机访问 [http://localhost:3020](http://localhost:3020)。如果反向代理运行在同一宿主机上，将站点根路径代理到 `http://127.0.0.1:3020`，并为域名启用 HTTPS。
+宿主机的 `3022` 端口映射到容器内的 `3000` 端口。可在宿主机访问 [http://localhost:3022](http://localhost:3022)。如果反向代理运行在同一宿主机上，将站点根路径代理到 `http://127.0.0.1:3022`，并为域名启用 HTTPS。
 
 ## 更新部署
+
+如果一直通过域名访问，更新反向代理的目标端口并保持对外网址不变。如果直接通过主机端口访问，切换端口后浏览器会将新地址视为独立站点，无法直接读取原地址下的画布和配置。请先在原地址备份数据。
 
 在仓库根目录拉取最新代码并重新构建。
 
@@ -84,7 +86,7 @@ services:
 
 ```bash
 docker build -t wuxian-canvas:local .
-docker run -d -p 3020:3000 \
+docker run -d -p 3022:3000 \
   -e ANALYTICS_GA4_ID=G-XXXXXXXXXX \
   -e ANALYTICS_BAIDU_ID=e8263761cc5c32f5f7a855b8203b965a \
   wuxian-canvas:local

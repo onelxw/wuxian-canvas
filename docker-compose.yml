@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: infinite-canvas
     ports:
-      - "3020:3000"
+      - "3022:3000"
     restart: unless-stopped
     # 统计分析（可选，默认关闭）。每家一个独立变量，填了谁就启用谁，可同时启用多家：
     # environment:
