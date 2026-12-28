@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: infinite-canvas
+    container_name: wuxian-canvas
     ports:
       - "3022:3000"
     restart: unless-stopped
